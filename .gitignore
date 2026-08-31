@@ -1,0 +1,20 @@
+# 运行时生成的凭证与会话，绝不入库
+config.json
+access.json
+sessions.json
+
+# 真实业务数据，只保留目录结构
+data/*.json
+attenddata/*.json
+officedata/*.json
+receptiondata/*.json
+sfdata/*.json
+
+# 知识库真实文件
+kb/*
+!kb/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

@@ -1,0 +1,234 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>贵州航飞AI · 关于公司</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; }
+body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:url('/bg.jpg') center/cover no-repeat fixed; display:flex; flex-direction:column; overflow:hidden; }
+.overlay { position:fixed; inset:0; background:linear-gradient(120deg, rgba(224,242,255,.62) 0%, rgba(255,255,255,.30) 55%, rgba(224,242,255,.55) 100%); pointer-events:none; z-index:0; }
+.topbar { position:relative; z-index:2; display:flex; align-items:center; gap:12px; padding:18px 28px 8px; }
+.logo { font-size:22px; font-weight:800; color:#1a3a5c; display:flex; align-items:center; gap:10px; text-shadow:0 1px 0 rgba(255,255,255,.6); }
+.logo span { color:#1890ff; }
+.logo img { height:34px; }
+.main { position:relative; z-index:1; flex:1; display:flex; align-items:center; padding:10px 28px 26px; min-height:0; }
+.left { width:190px; flex-shrink:0; display:flex; flex-direction:column; gap:14px; }
+.biz-btn { display:flex; flex-direction:column; align-items:center; gap:8px; padding:26px 20px; border:none; border-radius:16px; cursor:pointer; background:rgba(26,58,92,.88); color:#fff; box-shadow:0 8px 24px rgba(26,58,92,.35); transition:.2s; }
+.biz-btn:hover { transform:translateY(-2px); background:#1a3a5c; }
+.biz-btn .icon { font-size:34px; }
+.biz-btn .txt { font-size:19px; font-weight:800; letter-spacing:6px; text-indent:6px; }
+.biz-btn .sub { font-size:12px; color:rgba(255,255,255,.65); }
+.float-card { position:fixed; z-index:5; display:flex; flex-direction:column; border-radius:18px; box-shadow:0 8px 30px rgba(26,58,92,.14); overflow:hidden; resize:both; min-width:300px; min-height:240px; }
+.chat-card { width:800px; height:560px; background:rgba(255,255,255,.36); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,.72); }
+.kb-card { width:360px; background:rgba(255,255,255,.74); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.85); }
+.chat-head, .kb-head { padding:12px 20px; border-bottom:1px solid rgba(26,58,92,.08); font-weight:700; color:#1a3a5c; font-size:15px; cursor:move; user-select:none; display:flex; align-items:center; }
+.drag-hint { margin-left:auto; font-size:11px; color:#9db3c6; font-weight:400; padding-left:10px; }
+.chat-msgs { flex:1; overflow-y:auto; padding:18px 20px; display:flex; flex-direction:column; gap:12px; }
+.msg { max-width:72%; padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+.msg.ai { align-self:flex-start; background:rgba(255,255,255,.82); border:1px solid rgba(230,238,247,.9); color:#333; border-top-left-radius:4px; }
+.msg.user { align-self:flex-end; background:#1890ff; color:#fff; border-top-right-radius:4px; }
+.chat-bar { display:flex; gap:10px; padding:14px 16px; border-top:1px solid rgba(26,58,92,.08); background:rgba(255,255,255,.30); }
+#chatInput { flex:1; resize:none; border:1px solid #d9e4f0; border-radius:23px; padding:10px 18px; font-size:14px; outline:none; height:46px; line-height:24px; font-family:inherit; background:rgba(255,255,255,.9); }
+#chatInput:focus { border-color:#1890ff; box-shadow:0 0 0 2px rgba(24,144,255,.15); }
+#btnSend { border:none; border-radius:23px; padding:0 28px; height:46px; background:#1a3a5c; color:#fff; font-size:14px; font-weight:700; cursor:pointer; transition:.2s; flex-shrink:0; }
+#btnSend:hover { background:#1890ff; }
+#btnSend:disabled { opacity:.55; cursor:default; }
+.kb-count { font-size:12px; color:#8aa0b5; font-weight:400; margin-left:6px; }
+.kb-body { flex:1; overflow-y:auto; padding:16px 14px; }
+.kb-empty { text-align:center; color:#8aa0b5; padding:46px 10px; }
+.kb-empty .big { font-size:46px; display:block; margin-bottom:14px; }
+.kb-empty p { font-size:13px; line-height:1.9; }
+.kb-group { margin-bottom:12px; }
+.kb-group-title { font-size:12px; font-weight:700; color:#7d93a8; margin:0 0 4px; padding-left:4px; }
+.kb-file { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:8px; font-size:13px; color:#33506b; cursor:pointer; transition:.15s; text-decoration:none; }
+.kb-file:hover { background:rgba(24,144,255,.10); color:#1890ff; }
+.kb-file .fn { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kb-file .fs { font-size:11px; color:#9db3c6; flex-shrink:0; }
+.kb-foot { padding:14px 20px; border-top:1px solid rgba(26,58,92,.08); }
+#btnKbUpload { width:100%; border:1px dashed #9dbddc; background:rgba(255,255,255,.7); color:#4a6b8a; border-radius:10px; padding:10px; font-size:13px; cursor:pointer; transition:.2s; }
+#btnKbUpload:hover { border-color:#1890ff; color:#1890ff; }
+</style>
+</head>
+<body>
+<div class="overlay"></div>
+<div class="topbar">
+  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo"/></div>
+</div>
+<div class="main">
+  <div class="left">
+    <button class="biz-btn" onclick="location.href='/main'">
+      <span class="icon">🗂️</span>
+      <span class="txt">业务</span>
+      <span class="sub">进入行政 / 人事业务系统</span>
+    </button>
+  </div>
+</div>
+<div class="float-card chat-card" id="chatCard">
+  <div class="chat-head" id="chatHead">💬 关于公司 · 智能问答<span class="drag-hint">按住标题拖动 · 右下角缩放</span></div>
+  <div class="chat-msgs" id="chatMsgs">
+    <div class="msg ai" id="greet">你好，我是贵州航飞AI助手 👋
+后续公司的各类文件与介绍导入右侧知识库后，你可以直接在这里提问，我会根据知识库为你解答。</div>
+  </div>
+  <div class="chat-bar">
+    <textarea id="chatInput" placeholder="输入你想了解的公司问题，例如：公司的考勤制度是什么？"></textarea>
+    <button id="btnSend">发送</button>
+  </div>
+</div>
+<div class="float-card kb-card" id="kbCard">
+  <div class="kb-head" id="kbHead">📚 知识库<span class="kb-count" id="kbCount"></span><span class="drag-hint">拖动 · 缩放</span></div>
+  <div class="kb-body" id="kbBody">
+    <div class="kb-empty">
+      <span class="big">🗂️</span>
+      <p><b>知识库暂无文件</b></p>
+      <p>后续将在这里放入公司各类文件与介绍，<br/>导入后即可在对话中提问检索。</p>
+    </div>
+  </div>
+  <div class="kb-foot">
+    <button id="btnKbUpload">⬆️ 上传文件（开发中）</button>
+  </div>
+</div>
+<script>
+function $(id) { return document.getElementById(id); }
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function addMsg(role, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  d.innerHTML = text;
+  $('chatMsgs').appendChild(d);
+  $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
+}
+/* ---- floating: drag by header + resize by corner, layout remembered ---- */
+function makeFloat(card, handle, storeKey) {
+  function save() {
+    try {
+      localStorage.setItem(storeKey, JSON.stringify({ left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight }));
+    } catch (e) {}
+  }
+  let restored = false;
+  try {
+    const s = JSON.parse(localStorage.getItem(storeKey) || 'null');
+    if (s && s.width > 100 && s.height > 100) {
+      card.style.width = s.width + 'px';
+      card.style.height = s.height + 'px';
+      card.style.left = Math.max(100 - s.width, Math.min(s.left, window.innerWidth - 100)) + 'px';
+      card.style.top = Math.max(0, Math.min(s.top, window.innerHeight - 44)) + 'px';
+      restored = true;
+    }
+  } catch (e) {}
+  function startDrag(x0, y0) {
+    const sl = card.offsetLeft, st = card.offsetTop;
+    return function (x, y) {
+      let nl = sl + x - x0, nt = st + y - y0;
+      nl = Math.max(100 - card.offsetWidth, Math.min(nl, window.innerWidth - 100));
+      nt = Math.max(0, Math.min(nt, window.innerHeight - 44));
+      card.style.left = nl + 'px';
+      card.style.top = nt + 'px';
+    };
+  }
+  handle.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const mv = startDrag(e.clientX, e.clientY);
+    const mm = ev => mv(ev.clientX, ev.clientY);
+    const up = () => { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', up); save(); };
+    document.addEventListener('mousemove', mm);
+    document.addEventListener('mouseup', up);
+  });
+  handle.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    const mv = startDrag(t.clientX, t.clientY);
+    const tm = ev => { ev.preventDefault(); const t2 = ev.touches[0]; mv(t2.clientX, t2.clientY); };
+    const te = () => { document.removeEventListener('touchmove', tm); document.removeEventListener('touchend', te); save(); };
+    document.addEventListener('touchmove', tm, { passive: false });
+    document.addEventListener('touchend', te);
+  }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => save()).observe(card);
+  return restored;
+}
+const rChat = makeFloat($('chatCard'), $('chatHead'), 'home_layout_chat');
+const rKb = makeFloat($('kbCard'), $('kbHead'), 'home_layout_kb');
+if (!rKb) {
+  const kb = $('kbCard');
+  const kbW = 360, kbH = Math.max(320, window.innerHeight - 90 - 26);
+  kb.style.width = kbW + 'px'; kb.style.height = kbH + 'px';
+  kb.style.left = Math.max(8, window.innerWidth - 28 - kbW) + 'px'; kb.style.top = '90px';
+}
+if (!rChat) {
+  const ch = $('chatCard');
+  const chW = Math.min(800, window.innerWidth - 460), chH = Math.min(560, window.innerHeight - 120);
+  ch.style.width = chW + 'px'; ch.style.height = chH + 'px';
+  ch.style.left = Math.max(8, window.innerWidth - 28 - 360 - 24 - chW) + 'px';
+  ch.style.top = (window.innerHeight - 26 - chH) + 'px';
+}
+/* ---- knowledge base list ---- */
+let KB_COUNT = 0;
+function fmtSize(n) { return n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1, Math.round(n/1024))+' KB'; }
+function fileIcon(name) { const e = name.split('.').pop().toLowerCase(); if (e==='xls'||e==='xlsx') return '📊'; if (e==='pptx') return '📽️'; return '📄'; }
+function loadKb() {
+  fetch('/api/kb/list').then(r => r.json()).then(d => {
+    if (!d.ok || !d.files || !d.files.length) return;
+    KB_COUNT = d.files.length;
+    $('kbCount').textContent = '（' + KB_COUNT + ' 份）';
+    const groups = {};
+    d.files.forEach(f => { const g = f.name.includes('/') ? f.name.split('/')[0] : '总览'; (groups[g] = groups[g] || []).push(f); });
+    const order = ['制度文件', '公司档案', '企业介绍', '总览'];
+    const body = $('kbBody');
+    body.innerHTML = '';
+    order.concat(Object.keys(groups).filter(k => !order.includes(k))).forEach(g => {
+      if (!groups[g]) return;
+      const gd = document.createElement('div'); gd.className = 'kb-group';
+      gd.innerHTML = '<div class="kb-group-title">' + g + '（' + groups[g].length + '）</div>';
+      groups[g].forEach(f => {
+        const a = document.createElement('a');
+        a.className = 'kb-file'; a.href = '/api/kb/file?name=' + encodeURIComponent(f.name); a.title = '点击下载：' + f.name;
+        const label = f.name.includes('/') ? f.name.split('/').slice(1).join('/') : f.name;
+        a.innerHTML = '<span>' + fileIcon(f.name) + '</span><span class="fn">' + esc(label) + '</span><span class="fs">' + fmtSize(f.size) + '</span>';
+        gd.appendChild(a);
+      });
+      body.appendChild(gd);
+    });
+    $('greet').innerHTML = '你好，我是贵州航飞AI助手 👋<br/>知识库已导入 ' + KB_COUNT + ' 份公司资料（制度文件、公司档案、企业介绍），点击右侧文件可查看下载。智能问答正在接入大模型，接入后就能直接提问解答啦。';
+  }).catch(() => {});
+}
+loadKb();
+/* ---- chat ---- */
+let LLM_OK = false;
+const HISTORY = [];
+fetch('/api/config').then(r => r.json()).then(d => {
+  LLM_OK = !!(d.ok && d.llm_configured);
+  if (LLM_OK) $('chatInput').placeholder = '输入你想了解的公司问题，例如：公司的考勤制度是什么？';
+}).catch(() => {});
+function send() {
+  const v = $('chatInput').value.trim();
+  if (!v) return;
+  addMsg('user', esc(v));
+  $('chatInput').value = '';
+  if (!LLM_OK) {
+    setTimeout(() => addMsg('ai', KB_COUNT > 0 ? '知识库已导入 ' + KB_COUNT + ' 份公司文件（见右侧）。大模型尚未配置，暂时无法回答。' : '知识库尚未导入文件，暂时无法回答这个问题。'), 350);
+    return;
+  }
+  HISTORY.push({ role: 'user', content: v });
+  const thinking = document.createElement('div');
+  thinking.className = 'msg ai';
+  thinking.textContent = '正在查阅公司资料并思考，请稍候（一般需要 10~30 秒）…';
+  $('chatMsgs').appendChild(thinking);
+  $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
+  $('btnSend').disabled = true;
+  fetch('/api/kb/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: v, history: HISTORY.slice(0, -1).slice(-6) }) })
+    .then(r => r.json())
+    .then(d => {
+      thinking.remove();
+      $('btnSend').disabled = false;
+      if (d.ok && d.answer) { addMsg('ai', esc(d.answer)); HISTORY.push({ role: 'assistant', content: d.answer }); }
+      else { addMsg('ai', '抱歉，回答失败：' + (d.msg || '未知错误')); HISTORY.pop(); }
+    })
+    .catch(e => { thinking.remove(); $('btnSend').disabled = false; addMsg('ai', '网络错误：' + e); HISTORY.pop(); });
+}
+$('btnSend').addEventListener('click', send);
+$('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('btnKbUpload').addEventListener('click', () => alert('知识库功能开发中，敬请期待'));
+</script>
+</body>
+</html>

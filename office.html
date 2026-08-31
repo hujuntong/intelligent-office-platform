@@ -1,0 +1,315 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>行政审核平台 · 办公用品领用</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Microsoft YaHei','PingFang SC',sans-serif; background:#f0f2f5 url('/bg.jpg') center/cover no-repeat fixed; min-height:100vh; display:flex; }
+.sidebar { width:240px; background:linear-gradient(180deg, rgba(26,58,92,0.78) 0%, rgba(15,40,64,0.86) 100%), url('/bg.jpg') center/cover no-repeat fixed; color:#fff; display:flex; flex-direction:column; padding:28px 0; flex-shrink:0; position:sticky; top:0; height:100vh; }
+.sidebar .logo { padding:0 20px 32px 20px; font-size:22px; font-weight:800; text-shadow:0 1px 3px rgba(0,0,0,0.5); letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; }
+.company-logo { width:52px; height:52px; border-radius:8px; object-fit:cover; background:#fff; flex-shrink:0; }
+.sidebar .logo span { color:#4fc3f7; }
+.sidebar .nav { flex:1; padding-top:16px; }
+.nav-item { padding:14px 20px 14px 24px; cursor:pointer; font-size:15px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,0.5); transition:all .25s; border-left:3px solid transparent; display:flex; align-items:center; gap:10px; color:rgba(255,255,255,0.75); white-space:nowrap; }
+.nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+.nav-item.active { background:rgba(79,195,247,0.12); border-left-color:#4fc3f7; color:#fff; }
+.nav-group { padding:18px 24px 8px; margin-top:4px; font-size:17px; color:#fff; font-weight:800; letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px; }
+.nav-item.sub { padding-left:46px; font-size:14px; }
+.badge { font-size:11px; padding:2px 8px; border-radius:10px; margin-left:auto; flex-shrink:0; }
+.badge.new { background:#ff4d4f; color:#fff; }
+.badge.dev { background:#faad14; color:#fff; }
+.sidebar .footer { padding:16px 20px; font-size:12px; color:rgba(255,255,255,0.35); }
+.main { flex:1; padding:28px 32px; overflow-x:hidden; }
+.page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+.page-header h2 { font-size:20px; color:#1a3a5c; }
+.env-tag { background:#e6f7ff; color:#1890ff; font-size:12px; padding:4px 12px; border-radius:12px; border:1px solid #91d5ff; }
+.card { background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:20px; box-shadow:0 1px 4px rgba(0,0,0,0.06); }
+.card-title { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:700; color:#1a3a5c; margin-bottom:16px; flex-wrap:wrap; }
+.step { width:22px; height:22px; background:#1890ff; color:#fff; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.muted { font-size:12px; color:#999; font-weight:400; }
+.spacer { flex:1; }
+.upload-row { display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; }
+.drop { flex:1; min-width:220px; border:2px dashed #d9d9d9; border-radius:10px; padding:18px; text-align:center; cursor:pointer; transition:all .2s; background:#fafafa; display:flex; flex-direction:column; gap:6px; }
+.drop:hover, .drop.has { border-color:#1890ff; background:#e6f7ff; }
+.drop .icon { font-size:26px; } .drop b { color:#1a3a5c; } .drop em { font-style:normal; font-size:12px; color:#999; }
+.run-col { display:flex; flex-direction:column; gap:10px; justify-content:center; min-width:200px; }
+.lbl { font-size:13px; color:#666; display:flex; flex-direction:column; gap:6px; }
+input[type=month], select { padding:8px 10px; border:1px solid #d9d9d9; border-radius:6px; font-size:14px; }
+.btn { padding:9px 18px; border:none; border-radius:6px; font-size:14px; cursor:pointer; transition:all .2s; }
+.btn-primary { background:#1a3a5c; color:#fff; } .btn-primary:hover { background:#2a4a6c; }
+.btn-success { background:#52c41a; color:#fff; } .btn-secondary { background:#f0f0f0; color:#666; }
+.btn-danger { background:#fff1f0; color:#ff4d4f; border:1px solid #ffa39e; padding:2px 8px; font-size:12px; border-radius:10px; }
+.status-text { font-size:13px; color:#888; }
+.tags-row { margin-top:14px; font-size:13px; color:#666; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.data-tag { background:#e6f7ff; border:1px solid #91d5ff; color:#1890ff; padding:3px 10px; border-radius:12px; display:inline-flex; gap:6px; align-items:center; }
+.kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:16px; }
+.kpi { background:#fff; border:1px solid #f0f0f0; border-left:4px solid #1890ff; border-radius:8px; padding:14px 16px; }
+.kpi .t { font-size:12px; color:#888; margin-bottom:6px; }
+.kpi .v { font-size:22px; font-weight:700; color:#1a3a5c; }
+.kpi.green { border-left-color:#52c41a; } .kpi.orange { border-left-color:#faad14; } .kpi.red { border-left-color:#ff4d4f; }
+.table-wrap { overflow-x:auto; border:1px solid #f0f0f0; border-radius:8px; margin-bottom:14px; max-height:560px; overflow-y:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }
+th { background:#f7f9fc; color:#1a3a5c; padding:9px 12px; text-align:right; border-bottom:1px solid #eee; position:sticky; top:0; }
+th:nth-child(1), th:nth-child(2) { text-align:left; }
+td { padding:8px 12px; border-bottom:1px solid #f5f5f5; text-align:right; color:#444; }
+td:nth-child(1), td:nth-child(2) { text-align:left; }
+tr:hover td { background:#fafcff; }
+tr.dept-row td { cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
+  <div class="nav">
+    <div class="nav-group" data-group="xingzheng">🏢 行政审核</div>
+    <div class="nav-item sub" data-group="xingzheng" onclick="location.href='/main'">✈️ 差旅统计</div>
+    <div class="nav-item sub" data-group="xingzheng" onclick="location.href='/sf'">📦 顺丰寄件</div>
+    <div class="nav-item sub active" data-protect="office_supplies">📎 办公用品领用</div>
+    <div class="nav-item sub" data-protect="audit_supplies" onclick="location.href='/reception'">🗃️ 接待物品领用</div>
+    <div class="nav-item sub" data-group="xingzheng">📰 内刊制作 <span class="badge dev">开发中</span></div>
+    <div class="nav-item sub" data-group="xingzheng">📄 合同审批 <span class="badge dev">开发中</span></div>
+    <div class="nav-group" data-group="renshi">👥 人事业务</div>
+    <div class="nav-item sub" data-protect="attend" onclick="location.href='/attend'">🕐 考勤统计</div>
+  </div>
+  <div style="padding:0 20px 6px 20px;"><a href="/" style="color:rgba(255,255,255,0.45);font-size:12px;text-decoration:none;">← 回到首页</a></div>
+  <div class="footer">v4.1 · 独立服务版 · <a href="/api/logout" style="color:rgba(255,255,255,0.5);">切换身份</a></div>
+</div>
+<div class="main">
+  <div class="page-header"><h2>📎 行政审核 · 办公用品领用统计</h2><span class="env-tag">🖥️ 内网独立服务 · 数据不出企业</span></div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">1</span> 导入月度申购汇总表 <span class="muted">上传 .xlsx，月份留空自动从文件名识别；1–8月数据已预置</span></div>
+    <div class="upload-row">
+      <div class="drop" id="dropFile"><span class="icon">📄</span><b>办公用品申购汇总表</b><em id="fileName">点击选择 .xlsx</em><input type="file" id="fileInput" accept=".xlsx" hidden /></div>
+      <div class="run-col">
+        <label class="lbl">月份（留空自动识别）<input type="month" id="monthInput" /></label>
+        <button class="btn btn-primary" id="btnRun">导入并保存</button>
+        <span class="status-text" id="statusText"></span>
+      </div>
+    </div>
+    <div class="tags-row" id="tagsRow"></div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="t">累计入库总件数</div><div class="v" id="kpiTotal">-</div></div>
+    <div class="kpi green"><div class="t">物品种类</div><div class="v" id="kpiKinds">-</div></div>
+    <div class="kpi orange"><div class="t">领用部门数</div><div class="v" id="kpiDepts">-</div></div>
+    <div class="kpi red"><div class="t">申购未购条目</div><div class="v" id="kpiNotBought">-</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">2</span> 仓库物资数量柱状图 <span class="muted">数量前30，柱端标注数量</span></div>
+    <div id="chartStock" style="width:100%;height:560px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">3</span> 仓库明细（全部物品，按数量降序）
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="btnCopyStock">📋 复制表格</button>
+      <button class="btn btn-success" id="btnExcel">⬇️ 下载 Excel 汇总</button>
+    </div>
+    <div class="table-wrap"><table id="stockTable"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">4</span> 部门领用合计 <span class="muted">点击某行可查看该部门领用明细</span></div>
+    <div class="table-wrap" style="max-height:420px;"><table id="deptTotalsTable"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">5</span> 部门领用明细
+      <select id="deptSelect"></select>
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="btnCopyDept">📋 复制表格</button>
+    </div>
+    <div class="table-wrap"><table id="deptDetailTable"></table></div>
+  </div>
+</div>
+
+<div id="unlockMask" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99;align-items:center;justify-content:center;">
+  <div style="width:360px;background:#fff;border-radius:12px;padding:28px 26px;box-shadow:0 8px 30px rgba(0,0,0,.3);">
+    <div style="font-size:16px;font-weight:800;color:#1a3a5c;margin-bottom:6px;">🔒 该业务需要授权</div>
+    <div style="font-size:12px;color:#999;margin-bottom:16px;">输入访问码后仅解锁对应业务，通用业务无需访问码</div>
+    <input id="unlockCode" type="password" placeholder="访问码（向管理员索取）" onkeydown="if(event.key==='Enter')tryUnlock();else if(event.key==='Escape')cancelUnlock()" style="width:100%;padding:10px 12px;border:1px solid #d9d9d9;border-radius:8px;font-size:14px;margin-bottom:12px;" />
+    <div style="display:flex;gap:10px;">
+      <button class="btn" style="flex:1;background:#f0f2f5;color:#333;" onclick="cancelUnlock()">返回</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="tryUnlock()">解锁</button>
+    </div>
+    <div id="unlockMsg" style="min-height:18px;font-size:13px;color:#ff4d4f;text-align:center;margin-top:8px;"></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = v => Number.isInteger(v) ? v : Math.round(v * 100) / 100;
+let AGG = null, MONTHS = [], chartStock = null;
+
+async function loadAll() {
+  const j = await (await fetch('/api/office_supplies/all')).json();
+  if (!j.ok) { $('statusText').textContent = j.msg || '加载失败'; return; }
+  MONTHS = j.months || []; AGG = j.agg;
+  renderTags(); renderKpi(); renderChart(); renderStockTable(); renderDeptTotals(); renderDeptSelect(); renderDeptDetail();
+}
+
+function renderTags() {
+  $('tagsRow').innerHTML = '<span>已导入月份：</span>' + MONTHS.map(m =>
+    '<span class="data-tag">' + (m.label || m.month) + ' <b class="btn-danger" style="cursor:pointer;" onclick="delMonth(\'' + m.month + '\')">×</b></span>').join('');
+}
+
+function renderKpi() {
+  $('kpiTotal').textContent = fmt(AGG.stock_total);
+  $('kpiKinds').textContent = AGG.stock.length;
+  $('kpiDepts').textContent = AGG.dept_totals.length;
+  $('kpiNotBought').textContent = AGG.not_bought.length;
+}
+
+function renderChart() {
+  const top = AGG.stock.slice(0, 30);
+  if (!chartStock) chartStock = echarts.init($('chartStock'));
+  chartStock.setOption({
+    grid: { left: 190, right: 70, top: 10, bottom: 24 },
+    tooltip: { trigger: 'item', formatter: p => p.name + '：' + p.value },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', inverse: true, data: top.map(s => s.name + (s.spec ? ' ' + s.spec : '')), axisLabel: { fontSize: 12, color: '#333' } },
+    series: [{ type: 'bar', data: top.map(s => fmt(s.total)), itemStyle: { color: '#1a3a5c' }, label: { show: true, position: 'right', fontSize: 11, color: '#1a3a5c' }, barWidth: 14 }]
+  }, true);
+}
+
+function monthHeaders() { return AGG.labels.map(l => '<th>' + l + '</th>').join(''); }
+
+function renderStockTable() {
+  let h = '<tr><th>名称</th><th>规格</th><th>单位</th>' + monthHeaders() + '<th>总数量</th></tr>';
+  h += AGG.stock.map(s => '<tr><td>' + s.name + '</td><td>' + (s.spec || '/') + '</td><td>' + (s.unit || '/') + '</td>' +
+    AGG.labels.map(l => '<td>' + (s.per[l] ? fmt(s.per[l]) : '') + '</td>').join('') +
+    '<td><b>' + fmt(s.total) + '</b></td></tr>').join('');
+  $('stockTable').innerHTML = h;
+}
+
+function renderDeptTotals() {
+  let h = '<tr><th>部门</th><th>领用种类</th><th>领用总件数</th></tr>';
+  h += AGG.dept_totals.map(d => '<tr class="dept-row" onclick="pickDept(\'' + d.dept.replace(/'/g, "\\'") + '\')"><td>' + d.dept + '</td><td>' + d.kinds + '</td><td><b>' + fmt(d.total) + '</b></td></tr>').join('');
+  $('deptTotalsTable').innerHTML = h;
+}
+
+function renderDeptSelect() {
+  const cur = $('deptSelect').value;
+  $('deptSelect').innerHTML = AGG.dept_totals.map(d => '<option value="' + d.dept + '">' + d.dept + '</option>').join('');
+  if (cur && AGG.dept_detail[cur]) $('deptSelect').value = cur;
+}
+
+function renderDeptDetail() {
+  const dept = $('deptSelect').value;
+  const items = AGG.dept_detail[dept] || [];
+  let h = '<tr><th>名称</th><th>规格</th><th>单位</th>' + monthHeaders() + '<th>合计</th></tr>';
+  h += items.map(s => '<tr><td>' + s.name + '</td><td>' + (s.spec || '/') + '</td><td>' + (s.unit || '/') + '</td>' +
+    AGG.labels.map(l => '<td>' + (s.per[l] ? fmt(s.per[l]) : '') + '</td>').join('') +
+    '<td><b>' + fmt(s.total) + '</b></td></tr>').join('');
+  $('deptDetailTable').innerHTML = h;
+}
+
+function pickDept(d) { $('deptSelect').value = d; renderDeptDetail(); $('deptSelect').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+$('deptSelect').addEventListener('change', renderDeptDetail);
+
+function copyTable(tableId, titleCols) {
+  const rows = [...document.querySelectorAll('#' + tableId + ' tr')].map(tr =>
+    [...tr.children].map(td => td.innerText).join('\t'));
+  navigator.clipboard.writeText(rows.join('\r\n')).then(() => alert('已复制，可直接粘贴到 Excel')).catch(() => alert('复制失败，请手动选择表格复制'));
+}
+$('btnCopyStock').addEventListener('click', () => copyTable('stockTable'));
+$('btnCopyDept').addEventListener('click', () => copyTable('deptDetailTable'));
+$('btnExcel').addEventListener('click', () => { location.href = '/api/office_supplies/excel'; });
+
+$('dropFile').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', () => {
+  const f = $('fileInput').files[0];
+  if (f) { $('fileName').textContent = f.name; $('dropFile').classList.add('has'); }
+});
+
+$('btnRun').addEventListener('click', async () => {
+  const f = $('fileInput').files[0];
+  if (!f) { $('statusText').textContent = '请先选择 xlsx 文件'; return; }
+  $('btnRun').disabled = true; $('statusText').textContent = '解析中…';
+  try {
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+    const j = await (await fetch('/api/office_supplies/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file_b64: b64, month_hint: $('monthInput').value, file_name: f.name }) })).json();
+    if (!j.ok) { $('statusText').textContent = j.msg || '导入失败'; return; }
+    $('statusText').textContent = '已导入 ' + j.month;
+    $('fileInput').value = ''; $('fileName').textContent = '点击选择 .xlsx'; $('dropFile').classList.remove('has');
+    await loadAll();
+  } catch (e) { $('statusText').textContent = '导入失败：' + e; }
+  finally { $('btnRun').disabled = false; }
+});
+
+async function delMonth(m) {
+  if (!confirm('删除 ' + m + ' 月份数据？删除后可重新导入。')) return;
+  await fetch('/api/office_supplies/month/' + m, { method: 'DELETE' });
+  await loadAll();
+}
+
+window.addEventListener('resize', () => chartStock && chartStock.resize());
+let UNLOCKED = [];
+let PAGE_START = null;
+async function fetchMe() {
+  try {
+    const j = await (await fetch('/api/me')).json();
+    UNLOCKED = j.unlocked || [];
+  } catch (e) { UNLOCKED = []; }
+}
+function markNav() {
+  document.querySelectorAll('[data-protect]').forEach(el => {
+    const id = el.getAttribute('data-protect');
+    const locked = !UNLOCKED.includes(id);
+    let b = el.querySelector('.lock-badge');
+    if (locked && !b) {
+      b = document.createElement('span');
+      b.className = 'lock-badge';
+      b.textContent = '🔒';
+      b.style.cssText = 'margin-left:auto;font-size:12px;';
+      el.appendChild(b);
+    } else if (!locked && b) { b.remove(); }
+  });
+}
+let UNLOCK_LEAVE_ON_CANCEL = false;
+function showUnlock(leaveOnCancel) { UNLOCK_LEAVE_ON_CANCEL = !!leaveOnCancel; document.getElementById('unlockMask').style.display = 'flex'; }
+function cancelUnlock() {
+  document.getElementById('unlockMask').style.display = 'none';
+  document.getElementById('unlockCode').value = '';
+  document.getElementById('unlockMsg').textContent = '';
+  if (!UNLOCK_LEAVE_ON_CANCEL) return;
+  const ref = document.referrer;
+  if (ref && ref.indexOf(location.origin) === 0 && history.length > 1) history.back();
+  else location.href = '/';
+}
+async function tryUnlock() {
+  const code = (document.getElementById('unlockCode').value || '').trim();
+  const msg = document.getElementById('unlockMsg');
+  if (!code) { msg.textContent = '请输入访问码'; return; }
+  try {
+    const j = await (await fetch('/api/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
+    if (!j.ok) { msg.textContent = j.msg || '访问码错误'; return; }
+    document.getElementById('unlockMask').style.display = 'none';
+    document.getElementById('unlockCode').value = '';
+    msg.textContent = '';
+    await fetchMe();
+    markNav();
+    if (PAGE_START) { const s = PAGE_START; PAGE_START = null; s(); }
+  } catch (e) { msg.textContent = '请求失败：' + e; }
+}
+function navProtected(id) {
+  if (!UNLOCKED.includes(id)) { showUnlock(); return; }
+  alert('该业务正在开发中，敬请期待');
+}
+async function boot(need, start) {
+  await fetchMe();
+  markNav();
+  PAGE_START = start;
+  if (need && !UNLOCKED.includes(need)) { showUnlock(true); return; }
+  PAGE_START = null;
+  start();
+}
+boot('office_supplies', loadAll);
+</script>
+</body>
+</html>

@@ -1,0 +1,422 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>行政审核平台 · 顺丰寄件</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Microsoft YaHei','PingFang SC',sans-serif; background:#f0f2f5 url('/bg.jpg') center/cover no-repeat fixed; min-height:100vh; display:flex; }
+.sidebar { width:240px; background:linear-gradient(180deg, rgba(26,58,92,0.78) 0%, rgba(15,40,64,0.86) 100%), url('/bg.jpg') center/cover no-repeat fixed; color:#fff; display:flex; flex-direction:column; padding:28px 0; flex-shrink:0; position:sticky; top:0; height:100vh; }
+.sidebar .logo { padding:0 20px 32px 20px; font-size:22px; font-weight:800; text-shadow:0 1px 3px rgba(0,0,0,0.5); letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; }
+.company-logo { width:52px; height:52px; border-radius:8px; object-fit:cover; background:#fff; flex-shrink:0; }
+.sidebar .logo span { color:#4fc3f7; }
+.sidebar .nav { flex:1; padding-top:16px; }
+.nav-item { padding:14px 20px 14px 24px; cursor:pointer; font-size:15px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,0.5); transition:all .25s; border-left:3px solid transparent; display:flex; align-items:center; gap:10px; color:rgba(255,255,255,0.75); white-space:nowrap; }
+.nav-item:hover { background:rgba(255,255,255,0.06); color:#fff; }
+.nav-item.active { background:rgba(79,195,247,0.12); border-left-color:#4fc3f7; color:#fff; }
+.nav-group { padding:18px 24px 8px; margin-top:4px; font-size:17px; color:#fff; font-weight:800; letter-spacing:1px; text-shadow:0 1px 3px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px; }
+.nav-item.sub { padding-left:46px; font-size:14px; }
+.badge { font-size:11px; padding:2px 8px; border-radius:10px; margin-left:auto; flex-shrink:0; }
+.badge.new { background:#ff4d4f; color:#fff; }
+.badge.dev { background:#faad14; color:#fff; }
+.sidebar .footer { padding:16px 20px; font-size:12px; color:rgba(255,255,255,0.35); }
+.main { flex:1; padding:28px 32px; overflow-x:hidden; }
+.page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+.page-header h2 { font-size:20px; color:#1a3a5c; }
+.env-tag { background:#e6f7ff; color:#1890ff; font-size:12px; padding:4px 12px; border-radius:12px; border:1px solid #91d5ff; }
+.card { background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:20px; box-shadow:0 1px 4px rgba(0,0,0,0.06); }
+.card-title { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:700; color:#1a3a5c; margin-bottom:16px; flex-wrap:wrap; }
+.step { width:22px; height:22px; background:#1890ff; color:#fff; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.muted { font-size:12px; color:#999; font-weight:400; }
+.spacer { flex:1; }
+.upload-row { display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; }
+.drop { flex:1; min-width:220px; border:2px dashed #d9d9d9; border-radius:10px; padding:18px; text-align:center; cursor:pointer; transition:all .2s; background:#fafafa; display:flex; flex-direction:column; gap:6px; }
+.drop:hover, .drop.has { border-color:#1890ff; background:#e6f7ff; }
+.drop .icon { font-size:26px; } .drop b { color:#1a3a5c; } .drop em { font-style:normal; font-size:12px; color:#999; }
+.run-col { display:flex; flex-direction:column; gap:10px; justify-content:center; min-width:200px; }
+.lbl { font-size:13px; color:#666; display:flex; flex-direction:column; gap:6px; }
+input[type=month], select { padding:8px 10px; border:1px solid #d9d9d9; border-radius:6px; font-size:14px; }
+.btn { padding:9px 18px; border:none; border-radius:6px; font-size:14px; cursor:pointer; transition:all .2s; }
+.btn-primary { background:#1a3a5c; color:#fff; } .btn-primary:hover { background:#2a4a6c; }
+.btn-success { background:#52c41a; color:#fff; } .btn-secondary { background:#f0f0f0; color:#666; }
+.btn-danger { background:#fff1f0; color:#ff4d4f; border:1px solid #ffa39e; padding:2px 8px; font-size:12px; border-radius:10px; }
+.status-text { font-size:13px; color:#888; }
+.tags-row { margin-top:14px; font-size:13px; color:#666; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.data-tag { background:#e6f7ff; border:1px solid #91d5ff; color:#1890ff; padding:3px 10px; border-radius:12px; display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+.kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:16px; }
+.kpi { background:#fff; border:1px solid #f0f0f0; border-left:4px solid #1890ff; border-radius:8px; padding:14px 16px; }
+.kpi .t { font-size:12px; color:#888; margin-bottom:6px; }
+.kpi .v { font-size:22px; font-weight:700; color:#1a3a5c; }
+.kpi .v small { font-size:12px; color:#999; font-weight:400; }
+.kpi.green { border-left-color:#52c41a; } .kpi.orange { border-left-color:#faad14; } .kpi.red { border-left-color:#ff4d4f; }
+.table-wrap { overflow-x:auto; border:1px solid #f0f0f0; border-radius:8px; margin-bottom:14px; max-height:560px; overflow-y:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }
+th { background:#f7f9fc; color:#1a3a5c; padding:9px 12px; text-align:right; border-bottom:1px solid #eee; position:sticky; top:0; }
+th:nth-child(1), th:nth-child(2) { text-align:left; }
+td { padding:8px 12px; border-bottom:1px solid #f5f5f5; text-align:right; color:#444; }
+td:nth-child(1), td:nth-child(2) { text-align:left; }
+tr:hover td { background:#fafcff; }
+tr.subtotal td { background:#f7f9fc; font-weight:700; color:#1a3a5c; }
+tr.grand td { background:#e6f7ff; font-weight:700; color:#1a3a5c; }
+.risk { color:#ff4d4f; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
+  <div class="nav">
+    <div class="nav-group" data-group="xingzheng">🏢 行政审核</div>
+    <div class="nav-item sub" data-group="xingzheng" onclick="location.href='/main'">✈️ 差旅统计</div>
+    <div class="nav-item sub active" data-group="xingzheng">📦 顺丰寄件</div>
+    <div class="nav-item sub" data-protect="office_supplies" onclick="location.href='/office'">📎 办公用品领用</div>
+    <div class="nav-item sub" data-protect="audit_supplies" onclick="location.href='/reception'">🗃️ 接待物品领用</div>
+    <div class="nav-item sub" data-group="xingzheng">📰 内刊制作 <span class="badge dev">开发中</span></div>
+    <div class="nav-item sub" data-group="xingzheng">📄 合同审批 <span class="badge dev">开发中</span></div>
+    <div class="nav-group" data-group="renshi">👥 人事业务</div>
+    <div class="nav-item sub" data-protect="attend" onclick="location.href='/attend'">🕐 考勤统计</div>
+  </div>
+  <div style="padding:0 20px 6px 20px;"><a href="/" style="color:rgba(255,255,255,0.45);font-size:12px;text-decoration:none;">← 回到首页</a></div>
+  <div class="footer">v4.0 · 独立服务版 · <a href="/api/logout" style="color:rgba(255,255,255,0.5);">切换身份</a></div>
+</div>
+<div class="main">
+  <div class="page-header"><h2>📦 行政审核 · 顺丰寄件统计查询</h2><span class="env-tag">🖥️ 内网独立服务 · 数据不出企业</span></div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">1</span> 上传月度数据 <span class="muted">顺丰官网账单明细 + 企业微信寄件审批明细（.xlsx）</span></div>
+    <div class="upload-row">
+      <div class="drop" id="dropBill"><span class="icon">📄</span><b>顺丰账单明细</b><em id="billName">点击选择 .xlsx（851ZHH_...xlsx）</em><input type="file" id="fileBill" accept=".xlsx" hidden /></div>
+      <div class="drop" id="dropAppr"><span class="icon">📄</span><b>企业微信审批明细</b><em id="apprName">点击选择 .xlsx（可不传，自动用源文件夹审批件）</em><input type="file" id="fileAppr" accept=".xlsx" hidden /></div>
+      <div class="run-col">
+        <label class="lbl">月份（留空自动识别）<input type="month" id="monthInput" /></label>
+        <button class="btn btn-primary" id="btnRun">开始审核并保存</button>
+        <span class="status-text" id="statusText"></span>
+      </div>
+    </div>
+    <div class="tags-row" id="tagsRow"></div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="t">累计应付总额（全部月份）</div><div class="v" id="kpiTotal">-</div></div>
+    <div class="kpi green"><div class="t" id="kpiHalfLabel">上半年合计</div><div class="v" id="kpiHalf">-</div></div>
+    <div class="kpi orange"><div class="t">运单总数</div><div class="v" id="kpiCount">-</div></div>
+    <div class="kpi red"><div class="t">未审批运单</div><div class="v" id="kpiUnappr">-</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">2</span> 部门查询 <span class="muted">选择部门后，下方表格与柱状图联动显示该部门数据</span></div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+      <select id="deptSelect"><option value="">全部部门（总览）</option></select>
+      <span id="deptSummary" style="font-size:14px;color:#1a3a5c;font-weight:600;"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">3</span> 各月顺丰花费柱状图 <span class="muted">柱顶标注金额，鼠标悬停看费用构成</span></div>
+    <div id="chartMonth" style="width:100%;height:420px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">4</span> 月份 × 部门拆分表
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="btnCopy">📋 复制表格（可粘贴到 Excel）</button>
+      <button class="btn btn-success" id="btnExcel">⬇️ 下载 Excel 汇总</button>
+    </div>
+    <div class="table-wrap"><table id="deptTable"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="step">5</span> 未审批运单明细 <span class="muted" id="unapprMeta"></span></div>
+    <div class="table-wrap"><table id="unapprTable"></table></div>
+  </div>
+</div>
+
+<div id="unlockMask" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99;align-items:center;justify-content:center;">
+  <div style="width:360px;background:#fff;border-radius:12px;padding:28px 26px;box-shadow:0 8px 30px rgba(0,0,0,.3);">
+    <div style="font-size:16px;font-weight:800;color:#1a3a5c;margin-bottom:6px;">🔒 该业务需要授权</div>
+    <div style="font-size:12px;color:#999;margin-bottom:16px;">输入访问码后仅解锁对应业务，通用业务无需访问码</div>
+    <input id="unlockCode" type="password" placeholder="访问码（向管理员索取）" onkeydown="if(event.key==='Enter')tryUnlock();else if(event.key==='Escape')cancelUnlock()" style="width:100%;padding:10px 12px;border:1px solid #d9d9d9;border-radius:8px;font-size:14px;margin-bottom:12px;" />
+    <div style="display:flex;gap:10px;">
+      <button class="btn" style="flex:1;background:#f0f2f5;color:#333;" onclick="cancelUnlock()">返回</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="tryUnlock()">解锁</button>
+    </div>
+    <div id="unlockMsg" style="min-height:18px;font-size:13px;color:#ff4d4f;text-align:center;margin-top:8px;"></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const DEPT_ORDER = ["高管","综合管理部","技术研发中心","质量部","市场运营部","财务部","叶片事业部","物资采购部","内审部","保密办","标准件事业部","结构件事业部","机匣事业部","成都办事处","热表事业部","其他"];
+let MONTHS = [];
+let chartMonth = null;
+
+function fmt(n) {
+  return Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function loadAll() {
+  try {
+    const r = await fetch('/api/sf/all');
+    const j = await r.json();
+    MONTHS = (j.months || []).slice().sort((a, b) => a.month.localeCompare(b.month));
+  } catch (e) { MONTHS = []; }
+  renderTags(); renderKPI(); renderDeptOptions(); renderTable(); renderUnapproved(); renderChart();
+}
+
+function renderTags() {
+  const el = $('tagsRow');
+  if (!MONTHS.length) { el.innerHTML = '<span style="color:#999;">暂无数据，请先上传</span>'; return; }
+  el.innerHTML = '<b>已导入月份：</b>' + MONTHS.map(m =>
+    '<span class="data-tag">' + m.month + ' <button class="btn-danger" data-m="' + m.month + '">✕</button></span>').join(' ');
+  el.querySelectorAll('.btn-danger').forEach(b => b.addEventListener('click', async e => {
+    e.stopPropagation();
+    if (!confirm('删除 ' + b.dataset.m + ' 的顺丰数据？')) return;
+    await fetch('/api/sf/month/' + b.dataset.m, { method: 'DELETE' });
+    loadAll();
+  }));
+}
+
+function renderKPI() {
+  const total = MONTHS.reduce((s, m) => s + m.total_payable, 0);
+  const count = MONTHS.reduce((s, m) => s + m.waybill_count, 0);
+  const uc = MONTHS.reduce((s, m) => s + m.unapproved_count, 0);
+  const ua = MONTHS.reduce((s, m) => s + m.unapproved_amount, 0);
+  const half = MONTHS.filter(m => m.month.slice(5) <= '06');
+  const halfSum = half.reduce((s, m) => s + m.total_payable, 0);
+  $('kpiTotal').innerHTML = fmt(total) + ' <small>元</small>';
+  const years = [...new Set(MONTHS.map(m => m.month.slice(0, 4)))];
+  $('kpiHalfLabel').textContent = years.length === 1 ? years[0] + ' 上半年合计（1-6月）' : '上半年合计（各年1-6月）';
+  $('kpiHalf').innerHTML = half.length ? fmt(halfSum) + ' <small>元</small>' : '-';
+  $('kpiCount').innerHTML = count + ' <small>单</small>';
+  $('kpiUnappr').innerHTML = uc + ' <small>单 / ' + fmt(ua) + ' 元</small>';
+}
+
+function renderDeptOptions() {
+  const sel = $('deptSelect');
+  const cur = sel.value;
+  const used = new Set();
+  MONTHS.forEach(m => Object.keys(m.by_dept || {}).forEach(d => used.add(d)));
+  const opts = DEPT_ORDER.filter(d => used.has(d));
+  sel.innerHTML = '<option value="">全部部门（总览）</option>' + opts.map(d => '<option value="' + d + '">' + d + '</option>').join('');
+  if (cur && used.has(cur)) sel.value = cur;
+}
+
+function currentDept() { return $('deptSelect').value; }
+
+function buildTableRows() {
+  const dept = currentDept();
+  const rows = [];
+  const grand = {};
+  let grandTotal = 0, grandCount = 0, grandUn = 0;
+  MONTHS.forEach(m => {
+    const depts = dept ? [dept] : DEPT_ORDER.filter(d => (m.by_dept || {})[d]);
+    let sub = { amount: 0, freight: 0, samecity: 0, packing: 0, insurance: 0, other_fee: 0, count: 0, unapproved_amount: 0 };
+    depts.forEach(d => {
+      const v = m.by_dept[d];
+      if (!v) return;
+      rows.push([m.month, d, v.amount, v.freight, v.samecity, v.packing, v.insurance, v.other_fee, v.count, v.unapproved_amount]);
+      ['amount','freight','samecity','packing','insurance','other_fee','unapproved_amount'].forEach(k => sub[k] += v[k]);
+      sub.count += v.count;
+    });
+    if (!dept && depts.length) rows.push({ subtotal: true, cells: [m.month + ' 小计', '', sub.amount, sub.freight, sub.samecity, sub.packing, sub.insurance, sub.other_fee, sub.count, sub.unapproved_amount] });
+    ['amount','freight','samecity','packing','insurance','other_fee','unapproved_amount'].forEach(k => grand[k] = (grand[k] || 0) + sub[k]);
+    grandCount += sub.count;
+  });
+  return { rows, grand, grandCount };
+}
+
+function renderTable() {
+  const { rows, grand, grandCount } = buildTableRows();
+  const head = '<tr><th>月份</th><th>部门</th><th>应付总额</th><th>运费</th><th>同城/城配</th><th>包装</th><th>保价</th><th>其他费用</th><th>运单数</th><th>未审批金额</th></tr>';
+  let html = head;
+  rows.forEach(r => {
+    if (r.subtotal) {
+      html += '<tr class="subtotal">' + r.cells.map((v, i) => '<td>' + (i >= 2 && i !== 8 ? fmt(v) : v) + '</td>').join('') + '</tr>';
+    } else {
+      html += '<tr>' + r.map((v, i) => i >= 2 && i !== 8 ? '<td>' + fmt(v) + '</td>' : '<td>' + v + '</td>').join('') + '</tr>';
+    }
+  });
+  if (MONTHS.length) {
+    const g = ['总计', '', grand.amount || 0, grand.freight || 0, grand.samecity || 0, grand.packing || 0, grand.insurance || 0, grand.other_fee || 0, grandCount, grand.unapproved_amount || 0];
+    html += '<tr class="grand">' + g.map((v, i) => i >= 2 && i !== 8 ? '<td>' + fmt(v) + '</td>' : '<td>' + v + '</td>').join('') + '</tr>';
+  }
+  $('deptTable').innerHTML = html;
+  const dept = currentDept();
+  $('deptSummary').textContent = dept ? ('「' + dept + '」累计顺丰花费：' + fmt(grand.amount) + ' 元，共 ' + grandCount + ' 单') : '';
+}
+
+function renderUnapproved() {
+  const all = [];
+  MONTHS.forEach(m => (m.unapproved_waybills || []).forEach(u => all.push(Object.assign({ month: m.month }, u))));
+  $('unapprMeta').textContent = all.length ? ('共 ' + all.length + ' 单未匹配到已通过审批，金额合计 ' + fmt(all.reduce((s, u) => s + u.amount, 0)) + ' 元（金额已计入总额）') : '全部运单均已匹配审批';
+  let html = '<tr><th>月份</th><th>日期</th><th>运单号</th><th>经手人</th><th>部门</th><th>对方</th><th>付款</th><th>金额</th></tr>';
+  all.forEach(u => {
+    html += '<tr><td>' + u.month + '</td><td>' + (u.date || '') + '</td><td>' + u.waybill_no + '</td><td>' + u.person + '</td><td>' + u.dept + '</td><td>' + u.target + '</td><td>' + u.pay + '</td><td class="risk">' + fmt(u.amount) + '</td></tr>';
+  });
+  $('unapprTable').innerHTML = html;
+}
+
+function renderChart() {
+  if (!chartMonth) chartMonth = echarts.init($('chartMonth'));
+  const dept = currentDept();
+  const xs = MONTHS.map(m => m.month);
+  const vals = MONTHS.map(m => dept ? ((m.by_dept[dept] || {}).amount || 0) : m.total_payable);
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      formatter: params => {
+        const p = params[0];
+        const m = MONTHS[p.dataIndex];
+        if (!m) return '';
+        if (dept) {
+          const v = m.by_dept[dept] || {};
+          return m.month + ' · ' + dept + '<br/>总额：' + fmt(v.amount) + ' 元<br/>运费：' + fmt(v.freight) + '<br/>同城/城配：' + fmt(v.samecity) + '<br/>包装：' + fmt(v.packing) + '<br/>保价：' + fmt(v.insurance) + '<br/>其他：' + fmt(v.other_fee) + '<br/>运单：' + (v.count || 0) + ' 单';
+        }
+        return m.month + '<br/>应付总额：' + fmt(m.total_payable) + ' 元<br/>运单：' + m.waybill_count + ' 单<br/>未审批：' + m.unapproved_count + ' 单（' + fmt(m.unapproved_amount) + ' 元）';
+      }
+    },
+    grid: { left: 60, right: 30, top: 60, bottom: 40 },
+    xAxis: { type: 'category', data: xs, axisLabel: { fontSize: 13 } },
+    yAxis: { type: 'value', name: '金额（元）' },
+    series: [{
+      name: dept ? (dept + ' 顺丰花费') : '顺丰应付总额',
+      type: 'bar',
+      data: vals.map(v => Math.round(v * 100) / 100),
+      barMaxWidth: 64,
+      itemStyle: { color: dept ? '#faad14' : '#1890ff', borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top', fontSize: 13, fontWeight: 700, color: '#1a3a5c', formatter: p => fmt(p.value) }
+    }]
+  };
+  chartMonth.setOption(option, true);
+  chartMonth.resize();
+}
+
+$('deptSelect').addEventListener('change', () => { renderTable(); renderChart(); });
+$('fileBill').addEventListener('change', e => {
+  const f = e.target.files[0];
+  $('billName').textContent = f ? f.name : '点击选择 .xlsx（851ZHH_...xlsx）';
+  $('dropBill').classList.toggle('has', !!f);
+});
+$('fileAppr').addEventListener('change', e => {
+  const f = e.target.files[0];
+  $('apprName').textContent = f ? f.name : '点击选择 .xlsx（可不传，自动用源文件夹审批件）';
+  $('dropAppr').classList.toggle('has', !!f);
+});
+$('dropBill').addEventListener('click', () => $('fileBill').click());
+$('dropAppr').addEventListener('click', () => $('fileAppr').click());
+
+function fileToB64(f) {
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(String(rd.result).split(',')[1]);
+    rd.onerror = rej;
+    rd.readAsDataURL(f);
+  });
+}
+
+$('btnRun').addEventListener('click', async () => {
+  const fb = $('fileBill').files[0];
+  if (!fb) { alert('请先选择顺丰账单 xlsx'); return; }
+  const fa = $('fileAppr').files[0];
+  $('btnRun').disabled = true;
+  $('statusText').textContent = '正在审核，请稍候…';
+  try {
+    const body = {
+      month: $('monthInput').value || '',
+      bill_b64: await fileToB64(fb),
+      bill_name: fb.name,
+      approval_b64: fa ? await fileToB64(fa) : '',
+      approval_name: fa ? fa.name : ''
+    };
+    const r = await fetch('/api/sf/audit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) { $('statusText').textContent = '失败：' + j.msg; return; }
+    $('statusText').textContent = j.month.audit_summary;
+    $('fileBill').value = ''; $('fileAppr').value = '';
+    $('billName').textContent = '点击选择 .xlsx（851ZHH_...xlsx）';
+    $('apprName').textContent = '点击选择 .xlsx（可不传，自动用源文件夹审批件）';
+    $('dropBill').classList.remove('has'); $('dropAppr').classList.remove('has');
+    loadAll();
+  } catch (e) {
+    $('statusText').textContent = '请求失败：' + e;
+  } finally { $('btnRun').disabled = false; }
+});
+
+$('btnCopy').addEventListener('click', () => {
+  const { rows, grand, grandCount } = buildTableRows();
+  const lines = [['月份','部门','应付总额','运费','同城/城配','包装','保价','其他费用','运单数','未审批金额'].join('\t')];
+  rows.forEach(r => {
+    const cells = r.subtotal ? r.cells : r;
+    lines.push(cells.map((v, i) => i >= 2 && i !== 8 ? (Math.round(v * 100) / 100) : v).join('\t'));
+  });
+  lines.push(['总计','',grand.amount||0,grand.freight||0,grand.samecity||0,grand.packing||0,grand.insurance||0,grand.other_fee||0,grandCount,grand.unapproved_amount||0].map((v,i)=>i>=2&&i!==8?(Math.round(v*100)/100):v).join('\t'));
+  navigator.clipboard.writeText(lines.join('\r\n')).then(() => alert('已复制表格，可直接粘贴到 Excel')).catch(() => alert('复制失败，请手动选择表格复制'));
+});
+
+$('btnExcel').addEventListener('click', () => { location.href = '/api/sf/excel'; });
+
+window.addEventListener('resize', () => chartMonth && chartMonth.resize());
+let UNLOCKED = [];
+let PAGE_START = null;
+async function fetchMe() {
+  try {
+    const j = await (await fetch('/api/me')).json();
+    UNLOCKED = j.unlocked || [];
+  } catch (e) { UNLOCKED = []; }
+}
+function markNav() {
+  document.querySelectorAll('[data-protect]').forEach(el => {
+    const id = el.getAttribute('data-protect');
+    const locked = !UNLOCKED.includes(id);
+    let b = el.querySelector('.lock-badge');
+    if (locked && !b) {
+      b = document.createElement('span');
+      b.className = 'lock-badge';
+      b.textContent = '🔒';
+      b.style.cssText = 'margin-left:auto;font-size:12px;';
+      el.appendChild(b);
+    } else if (!locked && b) { b.remove(); }
+  });
+}
+let UNLOCK_LEAVE_ON_CANCEL = false;
+function showUnlock(leaveOnCancel) { UNLOCK_LEAVE_ON_CANCEL = !!leaveOnCancel; document.getElementById('unlockMask').style.display = 'flex'; }
+function cancelUnlock() {
+  document.getElementById('unlockMask').style.display = 'none';
+  document.getElementById('unlockCode').value = '';
+  document.getElementById('unlockMsg').textContent = '';
+  if (!UNLOCK_LEAVE_ON_CANCEL) return;
+  const ref = document.referrer;
+  if (ref && ref.indexOf(location.origin) === 0 && history.length > 1) history.back();
+  else location.href = '/';
+}
+async function tryUnlock() {
+  const code = (document.getElementById('unlockCode').value || '').trim();
+  const msg = document.getElementById('unlockMsg');
+  if (!code) { msg.textContent = '请输入访问码'; return; }
+  try {
+    const j = await (await fetch('/api/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
+    if (!j.ok) { msg.textContent = j.msg || '访问码错误'; return; }
+    document.getElementById('unlockMask').style.display = 'none';
+    document.getElementById('unlockCode').value = '';
+    msg.textContent = '';
+    await fetchMe();
+    markNav();
+    if (PAGE_START) { const s = PAGE_START; PAGE_START = null; s(); }
+  } catch (e) { msg.textContent = '请求失败：' + e; }
+}
+function navProtected(id) {
+  if (!UNLOCKED.includes(id)) { showUnlock(); return; }
+  alert('该业务正在开发中，敬请期待');
+}
+async function boot(need, start) {
+  await fetchMe();
+  markNav();
+  PAGE_START = start;
+  if (need && !UNLOCKED.includes(need)) { showUnlock(true); return; }
+  PAGE_START = null;
+  start();
+}
+boot(null, loadAll);
+</script>
+</body>
+</html>
