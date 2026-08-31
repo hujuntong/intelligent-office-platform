@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""把『顺丰寄件』文件夹中的上半年账单批量导入系统。
+"""把顺丰账单与审批文件批量导入系统。
 
-用法（在 独立服务 目录下运行）：
+用法（在项目目录下运行）：
   python import_sf_history.py                  导入所有能找到的月份（已有月份跳过）
+  python import_sf_history.py --src D:/账单     指定源文件夹（默认为项目内的 顺丰寄件 文件夹）
   python import_sf_history.py --force          强制覆盖已有月份
   python import_sf_history.py --dry            只计算打印，不写文件
   python import_sf_history.py --months 2026-01,2026-03   只导入指定月份
@@ -18,39 +19,40 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sf_core
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SF_DIR = os.path.join(os.path.dirname(BASE_DIR), "顺丰寄件")
+DEFAULT_SF_DIR = os.path.join(BASE_DIR, "顺丰寄件")
 OUT_DIR = os.path.join(BASE_DIR, "sfdata")
 
 
-def find_source_files():
-    approval_dir = os.path.join(SF_DIR, "顺邮寄丰", "企业微信导出邮寄申请审批明细")
-    bill_dir = os.path.join(SF_DIR, "顺邮寄丰", "顺丰官网导出账单明细")
+def find_source_files(sf_dir):
+    approval_dir = os.path.join(sf_dir, "顺邮寄丰", "企业微信导出邮寄申请审批明细")
+    bill_dir = os.path.join(sf_dir, "顺邮寄丰", "顺丰官网导出账单明细")
     approvals = [p for p in glob.glob(os.path.join(approval_dir, "*.xlsx"))
                  if not os.path.basename(p).startswith("~$")]
     bills = [p for p in glob.glob(os.path.join(bill_dir, "*.xlsx"))
              if not os.path.basename(p).startswith("~$")]
     if not approvals:
-        approvals = [p for p in glob.glob(os.path.join(SF_DIR, "**", "*审批*.xlsx"), recursive=True)
+        approvals = [p for p in glob.glob(os.path.join(sf_dir, "**", "*审批*.xlsx"), recursive=True)
                      if not os.path.basename(p).startswith("~$")]
     if not bills:
-        bills = [p for p in glob.glob(os.path.join(SF_DIR, "**", "*851ZHH*.xlsx"), recursive=True)
+        bills = [p for p in glob.glob(os.path.join(sf_dir, "**", "*851ZHH*.xlsx"), recursive=True)
                  if not os.path.basename(p).startswith("~$")]
     return approvals, bills
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default=DEFAULT_SF_DIR, help="源文件夹，默认项目内的 顺丰寄件 文件夹")
     ap.add_argument("--dry", action="store_true", help="只计算不写文件")
     ap.add_argument("--force", action="store_true", help="覆盖已有月份")
     ap.add_argument("--months", default="", help="逗号分隔的月份，如 2026-01,2026-02")
     args = ap.parse_args()
 
-    approvals, bills = find_source_files()
+    approvals, bills = find_source_files(args.src)
     if not approvals:
-        print("未找到企业微信审批文件，请检查 顺丰寄件 文件夹")
+        print("未找到企业微信审批文件，请检查源文件夹（--src）")
         return 1
     if not bills:
-        print("未找到顺丰账单文件，请检查 顺丰寄件 文件夹")
+        print("未找到顺丰账单文件，请检查源文件夹（--src）")
         return 1
     approval_path = approvals[0]
     print("审批文件：%s" % approval_path)

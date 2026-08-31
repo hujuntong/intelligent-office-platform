@@ -422,15 +422,6 @@ def reception_all_months():
     return recs
 
 
-def _find_source_approval():
-    """在未上传审批文件时，尝试复用 顺丰寄件 文件夹里的审批导出。"""
-    import glob
-    root = os.path.join(os.path.dirname(BASE_DIR), "顺丰寄件")
-    cands = [p for p in glob.glob(os.path.join(root, "**", "*审批*.xlsx"), recursive=True)
-             if not os.path.basename(p).startswith("~$")]
-    return cands[-1] if cands else None
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "OfficeAI/1.0"
 
@@ -835,12 +826,7 @@ class Handler(BaseHTTPRequestHandler):
         if appr_b64:
             records, person_dept = sf_core.parse_approval(base64.b64decode(appr_b64))
         else:
-            fallback = _find_source_approval()
-            if fallback:
-                with open(fallback, "rb") as f:
-                    records, person_dept = sf_core.parse_approval(f.read())
-            else:
-                records, person_dept = [], {}
+            records, person_dept = [], {}
         res = sf_core.audit_month(base64.b64decode(bill_b64), records, person_dept,
                                   file_name=(data.get("bill_name") or ""), month_hint=month)
         rec = dict(res)
