@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>贵州航飞AI · 关于公司</title>
+<title>企业智能办公平台 · 关于公司</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body { height:100%; }
@@ -29,6 +29,10 @@ body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:url('/
 .msg { max-width:72%; padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
 .msg.ai { align-self:flex-start; background:rgba(255,255,255,.82); border:1px solid rgba(230,238,247,.9); color:#333; border-top-left-radius:4px; }
 .msg.user { align-self:flex-end; background:#1890ff; color:#fff; border-top-right-radius:4px; }
+.msg .sources { margin-top:8px; padding-top:7px; border-top:1px dashed rgba(26,58,92,.18); font-size:12px; line-height:1.9; }
+.msg .sources .src-label { color:#8aa0b5; margin-right:2px; }
+.msg .sources a { display:inline-block; color:#1890ff; text-decoration:none; background:rgba(24,144,255,.08); border:1px solid rgba(24,144,255,.25); border-radius:10px; padding:1px 9px; margin:2px 5px 2px 0; }
+.msg .sources a:hover { background:rgba(24,144,255,.16); }
 .chat-bar { display:flex; gap:10px; padding:14px 16px; border-top:1px solid rgba(26,58,92,.08); background:rgba(255,255,255,.30); }
 #chatInput { flex:1; resize:none; border:1px solid #d9e4f0; border-radius:23px; padding:10px 18px; font-size:14px; outline:none; height:46px; line-height:24px; font-family:inherit; background:rgba(255,255,255,.9); }
 #chatInput:focus { border-color:#1890ff; box-shadow:0 0 0 2px rgba(24,144,255,.15); }
@@ -54,7 +58,7 @@ body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:url('/
 <body>
 <div class="overlay"></div>
 <div class="topbar">
-  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo"/></div>
+  <div class="logo">智能办公<span>AI</span><img src="/logo" alt="公司logo"/></div>
 </div>
 <div class="main">
   <div class="left">
@@ -68,7 +72,7 @@ body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:url('/
 <div class="float-card chat-card" id="chatCard">
   <div class="chat-head" id="chatHead">💬 关于公司 · 智能问答<span class="drag-hint">按住标题拖动 · 右下角缩放</span></div>
   <div class="chat-msgs" id="chatMsgs">
-    <div class="msg ai" id="greet">你好，我是贵州航飞AI助手 👋
+    <div class="msg ai" id="greet">你好，我是公司AI助手 👋
 后续公司的各类文件与介绍导入右侧知识库后，你可以直接在这里提问，我会根据知识库为你解答。</div>
   </div>
   <div class="chat-bar">
@@ -189,7 +193,7 @@ function loadKb() {
       });
       body.appendChild(gd);
     });
-    $('greet').innerHTML = '你好，我是贵州航飞AI助手 👋<br/>知识库已导入 ' + KB_COUNT + ' 份公司资料（制度文件、公司档案、企业介绍），点击右侧文件可查看下载。智能问答正在接入大模型，接入后就能直接提问解答啦。';
+    $('greet').innerHTML = '你好，我是公司AI助手 👋<br/>知识库已导入 ' + KB_COUNT + ' 份公司资料（制度文件、公司档案、企业介绍），点击右侧文件可查看下载。你可以直接在左侧提问，我会基于知识库作答并注明参考来源。';
   }).catch(() => {});
 }
 loadKb();
@@ -221,7 +225,16 @@ function send() {
     .then(d => {
       thinking.remove();
       $('btnSend').disabled = false;
-      if (d.ok && d.answer) { addMsg('ai', esc(d.answer)); HISTORY.push({ role: 'assistant', content: d.answer }); }
+      if (d.ok && d.answer) {
+        let htmlTxt = esc(d.answer);
+        if (d.sources && d.sources.length) {
+          htmlTxt += '<div class="sources"><span class="src-label">参考来源：</span>' +
+            d.sources.map(s => '<a href="/api/kb/file?name=' + encodeURIComponent(s) + '" title="下载原文">' + esc(s.split('/').pop()) + '</a>').join('') +
+            '</div>';
+        }
+        addMsg('ai', htmlTxt);
+        HISTORY.push({ role: 'assistant', content: d.answer });
+      }
       else { addMsg('ai', '抱歉，回答失败：' + (d.msg || '未知错误')); HISTORY.pop(); }
     })
     .catch(e => { thinking.remove(); $('btnSend').disabled = false; addMsg('ai', '网络错误：' + e); HISTORY.pop(); });

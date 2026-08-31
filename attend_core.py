@@ -570,7 +570,7 @@ def parse_salary_list(data, file_name=""):
 def build_deduct_xlsx(rec, salaries):
     import sf_core
     y, m = rec["month"].split("-")
-    title = "贵州航飞精密制造有限公司 考勤扣罚汇总表（%s年%s月）" % (y, int(m))
+    title = "考勤扣罚汇总表（%s年%s月）" % (y, int(m))
     header = ["姓名", "部门", "迟到次数", "迟到扣款(元)", "缺卡次数", "缺卡扣款(元)",
               "迟到≥4次加扣事假(元)", "补卡机会余", "基本工资(元)", "预计扣罚合计(元)",
               "迟到明细", "缺卡明细", "备注"]

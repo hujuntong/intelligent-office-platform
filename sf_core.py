@@ -18,6 +18,8 @@
   5. 未匹配到已通过审批的运单标记为"未审批"，单独列出但金额仍计入总额
 """
 import io
+import json
+import os
 import re
 import zipfile
 from datetime import datetime
@@ -33,8 +35,25 @@ DEPT_MASTER = ["高管", "综合管理部", "技术研发中心", "质量部", "
 DATE_WINDOW_DAYS = 5
 DATE_WINDOW_DAYS_TARGET = 7
 
-# 账单"对方公司名称"含这些关键词，说明是寄给本公司的到付件
-OUR_COMPANY_KEYWORDS = ["航飞"]
+# 账单"对方公司名称"含 config.json 中配置的本公司关键词时，说明是寄给本公司的到付件
+_OUR_COMPANY_KEYWORDS_CACHE = None
+
+
+def _our_company_keywords():
+    global _OUR_COMPANY_KEYWORDS_CACHE
+    if _OUR_COMPANY_KEYWORDS_CACHE is None:
+        kws = []
+        try:
+            cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+            with open(cfg_path, encoding="utf-8") as f:
+                cfg = json.load(f)
+            raw = cfg.get("our_company_keywords")
+            if isinstance(raw, list):
+                kws = [str(k).strip() for k in raw if str(k).strip()]
+        except (OSError, ValueError):
+            pass
+        _OUR_COMPANY_KEYWORDS_CACHE = kws
+    return _OUR_COMPANY_KEYWORDS_CACHE
 
 
 def parse_float(s):
@@ -122,7 +141,7 @@ def _target_match(a_target, b_target):
 
 def _is_our_company(s):
     t = str(s or "")
-    return any(k in t for k in OUR_COMPANY_KEYWORDS)
+    return any(k in t for k in _our_company_keywords())
 
 
 # ============================================================
@@ -600,7 +619,7 @@ def _nz(v):
 
 def build_summary_xlsx(month_records):
     """生成仿《部门拆分表》版式的 xlsx：大标题 + 序号 + 15部门全列 +
-    空单元格 + 航飞小计/其他/总合计行。
+    空单元格 + 公司小计/其他/总合计行。
     Sheet1 汇总（部门×月份），其后每月一个 sheet（费用构成）。"""
     months = [r["month"] for r in month_records]
 
@@ -609,7 +628,7 @@ def build_summary_xlsx(month_records):
 
     # ---------- Sheet1：部门×月份 汇总 ----------
     last_col = _col_letter(2 + len(months))
-    title = "贵州航飞精密制造有限公司 顺丰寄件费用拆分表（%s~%s）" % (
+    title = "顺丰寄件费用拆分表（%s~%s）" % (
         months[0].replace("-", "."), months[-1].replace("-", "."))
     rows = [[title], [],
             ["序号", "部门"] + [m.replace("-", ".") for m in months] + ["合计"]]
@@ -628,7 +647,7 @@ def build_summary_xlsx(month_records):
         all_sum += row_total
         rows.append(row)
     hf = [round(month_sums[m], 2) if month_sums[m] else "" for m in months]
-    rows.append(["", "航飞小计"] + hf + [round(all_sum, 2)])
+    rows.append(["", "公司小计"] + hf + [round(all_sum, 2)])
     other = []
     other_total = 0.0
     for m in months:
@@ -645,7 +664,7 @@ def build_summary_xlsx(month_records):
     # ---------- 每月 sheet：费用构成 ----------
     for rec in month_records:
         y, mo = rec["month"].split("-")
-        title = "贵州航飞精密制造有限公司 顺丰寄件费用拆分表（%s年%s月）" % (y, int(mo))
+        title = "顺丰寄件费用拆分表（%s年%s月）" % (y, int(mo))
         rows = [[title], [],
                 ["序号", "部门", "运费", "同城/城配", "包装费", "保价费", "其他费用",
                  "合计", "运单数", "未审批金额"]]
@@ -666,7 +685,7 @@ def build_summary_xlsx(month_records):
                          _nz(v["packing"]), _nz(v["insurance"]), _nz(v["other_fee"]),
                          round(v["amount"], 2), v["count"], _nz(v["unapproved_amount"])])
         ov = rec["by_dept"].get("其他", {})
-        rows.append(["", "航飞小计"] + [round(sums[k], 2) if sums[k] else "" for k in range(6)]
+        rows.append(["", "公司小计"] + [round(sums[k], 2) if sums[k] else "" for k in range(6)]
                     + [cnt_sum or "", round(sums[6], 2) if sums[6] else ""])
         rows.append(["", "其他"] + [_nz(ov.get(k, 0)) for k in
                     ("freight", "samecity", "packing", "insurance", "other_fee", "amount")]

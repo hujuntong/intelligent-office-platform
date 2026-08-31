@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-"""航飞AI 独立服务（零依赖，标准库即可运行）
+"""企业智能办公平台独立服务（零依赖，标准库即可运行）
 启动：python server.py   （默认 http://127.0.0.1:8899）
 环境变量：PORT 端口；HOST 监听地址（内网共享用 HOST=0.0.0.0）
 """
@@ -10,6 +10,8 @@ import json
 import os
 import re
 import secrets
+import threading
+import time
 import zipfile
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -205,24 +207,92 @@ def kb_documents():
 
 FALLBACK_MODELS = ["qwen3.7-plus", "qwen3.7-plus-2026-05-26", "qwen3.7-max-2026-06-08", "glm-5.2", "qwen3.7-flash", "qwen3.7-flash-2026-07-15", "deepseek-v4-flash-0731", "qwen3.8-max", "qwen3.8-2.4t-a95b", "deepseek-v4-pro-0813", "kimi-k3", "qwen3.8-27b", "qwen3.8-flash"]
 
+LLM_CALL_LOG = os.path.join(DATA_DIR, "llm_calls.jsonl")
+_llm_log_lock = threading.Lock()
 
-def llm_chat(messages, temperature=0.3):
-    """调用大模型；主模型失败（模型不存在/额度问题）时按 FALLBACK_MODELS 依次降级"""
+
+def _log_llm_call(entry):
+    with _llm_log_lock:
+        try:
+            lines = []
+            if os.path.exists(LLM_CALL_LOG):
+                with open(LLM_CALL_LOG, encoding="utf-8") as f:
+                    lines = f.readlines()
+            lines.append(json.dumps(entry, ensure_ascii=False) + "\n")
+            with open(LLM_CALL_LOG, "w", encoding="utf-8") as f:
+                f.writelines(lines[-500:])
+        except OSError:
+            pass
+
+
+def llm_stats():
+    """聚合大模型调用日志：总量、成功率、平均耗时、降级次数、按任务/模型统计、最近失败"""
+    entries = []
+    try:
+        with open(LLM_CALL_LOG, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        entries.append(json.loads(line))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    stats = {"total": len(entries), "ok": 0, "fail": 0, "fallback": 0,
+             "avg_ms": 0, "by_task": {}, "by_model": {}, "recent_failures": []}
+    lat = []
+    for e in entries:
+        if e.get("ok"):
+            stats["ok"] += 1
+        else:
+            stats["fail"] += 1
+        if e.get("fallback"):
+            stats["fallback"] += 1
+        if e.get("latency_ms"):
+            lat.append(e["latency_ms"])
+        task = e.get("task") or "other"
+        t = stats["by_task"].setdefault(task, {"total": 0, "ok": 0})
+        t["total"] += 1
+        if e.get("ok"):
+            t["ok"] += 1
+        model = e.get("model") or "unknown"
+        m = stats["by_model"].setdefault(model, {"total": 0, "ok": 0})
+        m["total"] += 1
+        if e.get("ok"):
+            m["ok"] += 1
+    if lat:
+        stats["avg_ms"] = round(sum(lat) / len(lat))
+    stats["recent_failures"] = [
+        {"ts": e.get("ts"), "task": e.get("task"), "model": e.get("model"), "error": e.get("error")}
+        for e in entries if not e.get("ok")][-5:]
+    return stats
+
+
+def llm_chat(messages, temperature=0.3, task="chat"):
+    """调用大模型；主模型失败（模型不存在/额度问题）时按 FALLBACK_MODELS 依次降级，全程记录调用日志"""
     import urllib.request
     cfg = load_config()
     if not (cfg.get("llm_base_url") and cfg.get("llm_api_key")):
         raise RuntimeError("大模型尚未配置（config.json 中填写 llm_base_url / llm_api_key / llm_model）")
     models = [cfg.get("llm_model") or FALLBACK_MODELS[0]]
     models += [m for m in FALLBACK_MODELS if m not in models]
+    t0 = time.time()
+    tried = []
     last = "未知错误"
     for model in models:
+        tried.append(model)
         req_body = json.dumps({"model": model, "messages": messages, "temperature": temperature}).encode("utf-8")
         url = cfg["llm_base_url"].rstrip("/") + "/chat/completions"
         req = urllib.request.Request(url, data=req_body, headers={"Content-Type": "application/json", "Authorization": "Bearer %s" % cfg["llm_api_key"]})
         try:
             with urllib.request.urlopen(req, timeout=180) as resp:
                 rj = json.loads(resp.read().decode("utf-8"))
-            return rj["choices"][0]["message"]["content"]
+            content = rj["choices"][0]["message"]["content"]
+            _log_llm_call({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "task": task,
+                           "model": model, "ok": True, "fallback": len(tried) > 1,
+                           "tried": tried, "latency_ms": int((time.time() - t0) * 1000)})
+            return content
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "ignore")[:300]
             last = "HTTP %s（模型 %s）：%s" % (e.code, model, body)
@@ -232,6 +302,9 @@ def llm_chat(messages, temperature=0.3):
         except Exception as e:
             last = "%s（模型 %s）" % (e, model)
             break
+    _log_llm_call({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "task": task,
+                   "model": tried[-1] if tried else "", "ok": False, "fallback": len(tried) > 1,
+                   "tried": tried, "latency_ms": int((time.time() - t0) * 1000), "error": last[:300]})
     raise RuntimeError(last)
 
 
@@ -359,7 +432,7 @@ def _find_source_approval():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "HangfeiAI/1.0"
+    server_version = "OfficeAI/1.0"
 
     def log_message(self, fmt, *args):
         print("[%s] %s" % (datetime.now().strftime("%H:%M:%S"), fmt % args))
@@ -405,6 +478,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/config":
             cfg = load_config()
             self._json({"ok": True, "llm_configured": bool(cfg.get("llm_base_url") and cfg.get("llm_api_key"))})
+        elif path == "/api/llm/stats":
+            self._json({"ok": True, "stats": llm_stats()})
         elif path.startswith("/api/month/"):
             month = path[len("/api/month/"):]
             rec = load_month(month)
@@ -937,7 +1012,7 @@ class Handler(BaseHTTPRequestHandler):
             text = llm_chat([
                 {"role": "system", "content": "你是企业差旅报销合规审核助手，输出结构化审核报告，引用制度条款。"},
                 {"role": "user", "content": user_prompt},
-            ], 0.2)
+            ], 0.2, task="llm_report")
             self._json({"ok": True, "report": text})
         except Exception as e:
             self._json({"ok": False, "msg": "大模型调用失败：%s" % e}, 200)
@@ -954,8 +1029,11 @@ class Handler(BaseHTTPRequestHandler):
         if not q:
             self._json({"ok": False, "msg": "请输入问题"}, 200)
             return
+        clean_hist = [h.get("content", "") for h in history[-2:]
+                      if isinstance(h, dict) and h.get("role") == "user" and (h.get("content") or "").strip()]
+        retrieve_text = q + " " + " ".join(clean_hist)
         docs = kb_documents()
-        qclean = re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]", "", q)
+        qclean = re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]", "", retrieve_text)
         grams = set(qclean)
         grams.update(qclean[i:i + 2] for i in range(len(qclean) - 1))
         usable = [d for d in docs if d["text"]]
@@ -975,16 +1053,25 @@ class Handler(BaseHTTPRequestHandler):
                 score += (d["name"].count(g) * 5 + d["text"].count(g) * 1000.0 / tlen) * idf
             scored.append((score, d))
         scored.sort(key=lambda x: -x[0])
-        top = [d for sc, d in scored[:8] if sc > 0][:8] or usable[:8]
+        best_score = scored[0][0] if scored else 0.0
+        hits = [(sc, d) for sc, d in scored if sc > 0]
+        top = [d for _sc, d in hits[:8]] or usable[:8]
+        sources = [d["name"] for _sc, d in hits[:5]]
+        confidence = best_score / max(len(grams), 1)
+        if confidence < 1.0 and not history:
+            self._json({"ok": True, "sources": [], "answer":
+                        "公司知识库中暂无与该问题相关的资料，无法给出可靠回答。"
+                        "可以换一种问法，或先将相关文件导入知识库后再提问。"})
+            return
         ctx = "\n\n".join("【公司文件：%s】\n%s" % (d["name"], d["text"][:6000]) for d in top) or "（知识库暂无可读取的文本内容）"
-        messages = [{"role": "system", "content": "你是贵州航飞精密制造有限公司的内部AI助手。以下为公司知识库文件内容，请只依据这些内容回答员工关于公司的问题；用简体中文，条理清晰、简洁明了；如果资料中没有相关内容，直接说明“公司资料中暂无相关记载”，不要编造。\n\n公司知识库内容：\n" + ctx}]
+        messages = [{"role": "system", "content": "你是企业内部知识库AI助手。以下为公司知识库文件内容，请只依据这些内容回答员工的问题；用简体中文，条理清晰、简洁明了；如果资料中没有相关内容，直接说明“公司资料中暂无相关记载”，不要编造。\n\n公司知识库内容：\n" + ctx}]
         for h in history[-6:]:
             if isinstance(h, dict) and h.get("role") in ("user", "assistant") and (h.get("content") or "").strip():
                 messages.append({"role": h["role"], "content": h["content"][:2000]})
         messages.append({"role": "user", "content": q})
         try:
-            text = llm_chat(messages, 0.3)
-            self._json({"ok": True, "answer": text})
+            text = llm_chat(messages, 0.3, task="kb_ask")
+            self._json({"ok": True, "answer": text, "sources": sources})
         except Exception as e:
             self._json({"ok": False, "msg": "大模型调用失败：%s" % e}, 200)
 
@@ -992,7 +1079,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print("=" * 60)
-    print("航飞AI 独立服务已启动：http://%s:%d" % (HOST, PORT))
+    print("企业智能办公平台服务已启动：http://%s:%d" % (HOST, PORT))
     print("数据目录：%s" % DATA_DIR)
     print("按 Ctrl+C 停止")
     print("=" * 60)

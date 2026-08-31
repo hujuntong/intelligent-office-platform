@@ -82,7 +82,7 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
 </head>
 <body>
 <div class="sidebar">
-  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
+  <div class="logo">智能办公<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
   <div class="nav">
     <div class="nav-group" data-group="xingzheng">🏢 行政审核</div>
     <div class="nav-item sub active" data-tab="travel" data-group="xingzheng">✈️ 差旅统计</div>
@@ -93,6 +93,8 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
     <div class="nav-item sub" data-tab="contract" data-group="xingzheng">📄 合同审批 <span class="badge dev">开发中</span></div>
     <div class="nav-group" data-group="renshi">👥 人事业务</div>
     <div class="nav-item sub" data-tab="attendpage" data-protect="attend">🕐 考勤统计</div>
+    <div class="nav-group" data-group="aiops">🧠 AI运行</div>
+    <div class="nav-item sub" data-tab="aimonitor" data-group="aiops">📈 大模型调用监控</div>
   </div>
   <div style="padding:0 20px 6px 20px;"><a href="/" style="color:rgba(255,255,255,0.45);font-size:12px;text-decoration:none;">← 回到首页</a></div>
   <div class="footer">v4.0 · 独立服务版 · <a href="/api/logout" style="color:rgba(255,255,255,0.5);">切换身份</a></div>
@@ -157,6 +159,28 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
     <div class="page-header"><h2>📄 合同智能审批</h2><span class="env-tag" style="background:#fff7e6;color:#fa8c16;">开发中</span></div>
     <div class="card"><div class="placeholder"><span class="big-icon">🚧</span><h4>功能开发中</h4><p>即将上线</p></div></div>
   </div>
+
+  <div class="tab-content" id="tab-aimonitor">
+    <div class="page-header"><h2>🧠 AI运行 · 大模型调用监控</h2>
+      <span><button class="btn btn-primary" id="llmStatsRefresh">🔄 刷新</button></span>
+    </div>
+    <div class="card">
+      <div class="card-title">调用概览 <span class="muted">— 记录每次大模型调用的任务类型、模型、降级链路、耗时与成败</span></div>
+      <div class="kpi-row" id="llmStatsKpi"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">按任务统计</div>
+      <div class="table-wrap" id="llmStatsTask"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">按模型统计</div>
+      <div class="table-wrap" id="llmStatsModel"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">最近失败 <span class="muted">— 用于排查模型失效与额度问题</span></div>
+      <div class="table-wrap" id="llmStatsFail"></div>
+    </div>
+  </div>
 </div>
 
 <div id="unlockMask" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99;align-items:center;justify-content:center;">
@@ -206,6 +230,7 @@ document.querySelectorAll('.nav-item').forEach(item => {
     document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
     $('tab-' + this.dataset.tab).classList.add('active');
     if (this.dataset.tab === 'travel') setTimeout(renderCharts, 50);
+    if (this.dataset.tab === 'aimonitor') loadLlmStats();
   });
 });
 
@@ -521,6 +546,32 @@ async function boot(need, start) {
   PAGE_START = null;
   start();
 }
+const TASK_NAMES = { kb_ask: '知识库问答', llm_report: '差旅审核报告', chat: '通用对话' };
+function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+async function loadLlmStats() {
+  const r = await api('/api/llm/stats');
+  const s = (r && r.stats) || {};
+  const rate = s.total ? Math.round(s.ok / s.total * 100) : null;
+  $('llmStatsKpi').innerHTML =
+    '<div class="kpi"><div class="t">📞 总调用</div><div class="v">' + (s.total || 0) + ' <small>次</small></div></div>' +
+    '<div class="kpi ' + (rate === null ? '' : (rate >= 90 ? 'green' : (rate >= 60 ? 'orange' : 'red'))) + '"><div class="t">✅ 成功率</div><div class="v">' + (rate === null ? '—' : rate + ' <small>%</small>') + '</div></div>' +
+    '<div class="kpi"><div class="t">⏱️ 平均耗时</div><div class="v">' + (s.avg_ms ? (s.avg_ms / 1000).toFixed(1) : '—') + ' <small>秒</small></div></div>' +
+    '<div class="kpi ' + (s.fallback ? 'orange' : 'green') + '"><div class="t">🔀 触发降级</div><div class="v">' + (s.fallback || 0) + ' <small>次</small></div></div>';
+  const taskRows = Object.keys(s.by_task || {}).map(k => {
+    const t = s.by_task[k];
+    return '<tr><td>' + escHtml(TASK_NAMES[k] || k) + '</td><td>' + t.total + '</td><td>' + t.ok + '</td><td>' + (t.total ? Math.round(t.ok / t.total * 100) + '%' : '—') + '</td></tr>';
+  }).join('');
+  $('llmStatsTask').innerHTML = taskRows ? '<table><tr><th>任务</th><th>调用</th><th>成功</th><th>成功率</th></tr>' + taskRows + '</table>' : '<div class="placeholder">暂无调用记录</div>';
+  const modelRows = Object.keys(s.by_model || {}).map(k => {
+    const m = s.by_model[k];
+    return '<tr><td>' + escHtml(k) + '</td><td>' + m.total + '</td><td>' + m.ok + '</td><td>' + (m.total ? Math.round(m.ok / m.total * 100) + '%' : '—') + '</td></tr>';
+  }).join('');
+  $('llmStatsModel').innerHTML = modelRows ? '<table><tr><th>模型</th><th>调用</th><th>成功</th><th>成功率</th></tr>' + modelRows + '</table>' : '<div class="placeholder">暂无调用记录</div>';
+  const failRows = (s.recent_failures || []).map(f =>
+    '<tr><td>' + escHtml(f.ts) + '</td><td>' + escHtml(TASK_NAMES[f.task] || f.task) + '</td><td>' + escHtml(f.model) + '</td><td>' + escHtml(String(f.error || '').slice(0, 160)) + '</td></tr>').join('');
+  $('llmStatsFail').innerHTML = failRows ? '<table><tr><th>时间</th><th>任务</th><th>最后尝试模型</th><th>错误原因</th></tr>' + failRows + '</table>' : '<div class="placeholder">✅ 暂无失败记录</div>';
+}
+$('llmStatsRefresh').addEventListener('click', loadLlmStats);
 boot(null, loadAll);
 </script>
 </body>

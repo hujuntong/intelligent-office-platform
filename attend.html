@@ -70,7 +70,7 @@ td.cats { white-space:normal; min-width:360px; line-height:1.6; }
 </head>
 <body>
 <div class="sidebar">
-  <div class="logo">贵州航飞<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
+  <div class="logo">智能办公<span>AI</span><img src="/logo" alt="公司logo" class="company-logo" /></div>
   <div class="nav">
     <div class="nav-group" data-group="xingzheng">🏢 行政审核</div>
     <div class="nav-item sub" data-group="xingzheng" onclick="location.href='/main'">✈️ 差旅统计</div>
@@ -444,7 +444,7 @@ let SEARCH = '';
 function deptShort(d) { const i = (d || '').lastIndexOf('/'); return i >= 0 ? d.slice(i + 1) : (d || ''); }
 function deptCompact(d) {
   if (!d) return '';
-  const parts = String(d).split(/[;；]/).map(x => x.trim().replace(/^航飞精密\//, '')).filter(Boolean);
+  const parts = String(d).split(/[;；]/).map(x => x.trim().replace(/^[^/]+\//, '')).filter(Boolean);
   if (!parts.length) return '';
   if (parts.length === 1) return parts[0];
   const segs = parts.map(x => x.split('/'));
