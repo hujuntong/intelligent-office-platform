@@ -1,4 +1,11 @@
-﻿<!DOCTYPE html>
+document.addEventListener('click', e => {
+  const b = e.target.closest('.fb-btn');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'kb_ask', q: b.dataset.q, rating: Number(b.dataset.r) }) }).catch(() => {});
+  b.parentElement.innerHTML = '感谢反馈，将用于改进回答质量';
+});
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"/>
@@ -96,6 +103,7 @@ body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:url('/
 <script>
 function $(id) { return document.getElementById(id); }
 function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function escAttr(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function addMsg(role, text) {
   const d = document.createElement('div');
   d.className = 'msg ' + role;
@@ -232,7 +240,8 @@ function send() {
             d.sources.map(s => '<a href="/api/kb/file?name=' + encodeURIComponent(s) + '" title="下载原文">' + esc(s.split('/').pop()) + '</a>').join('') +
             '</div>';
         }
-        addMsg('ai', htmlTxt);
+        const fbRow = '<div class="fb-row" style="margin-top:8px;display:flex;gap:8px;align-items:center;font-size:12px;color:#999;">这条回答有帮助吗？<button class="fb-btn" data-q="' + escAttr(v) + '" data-r="1" style="border:none;background:#f0f0f0;border-radius:12px;padding:2px 10px;cursor:pointer;">👍</button><button class="fb-btn" data-q="' + escAttr(v) + '" data-r="-1" style="border:none;background:#f0f0f0;border-radius:12px;padding:2px 10px;cursor:pointer;">👎</button></div>';
+        addMsg('ai', htmlTxt + fbRow);
         HISTORY.push({ role: 'assistant', content: d.answer });
       }
       else { addMsg('ai', '抱歉，回答失败：' + (d.msg || '未知错误')); HISTORY.pop(); }

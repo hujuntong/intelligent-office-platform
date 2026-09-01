@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """企业智能办公平台独立服务（零依赖，标准库即可运行）
 启动：python server.py   （默认 http://127.0.0.1:8899）
 环境变量：PORT 端口；HOST 监听地址（内网共享用 HOST=0.0.0.0）
@@ -23,6 +23,7 @@ import sf_core
 import office_core
 import reception_core
 import xlsx_reader
+import agent_core
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -308,6 +309,138 @@ def llm_chat(messages, temperature=0.3, task="chat"):
     raise RuntimeError(last)
 
 
+def kb_retrieve(retrieve_text):
+    """轻量检索：字符n-gram加词频逆文档频率为知识库文档打分，返回上下文、来源与置信度"""
+    docs = kb_documents()
+    qclean = re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]", "", retrieve_text)
+    grams = set(qclean)
+    grams.update(qclean[i:i + 2] for i in range(len(qclean) - 1))
+    usable = [d for d in docs if d["text"]]
+    df = {}
+    for g in grams:
+        df[g] = sum(1 for d in usable if g in d["text"] or g in d["name"])
+    n_docs = max(len(usable), 1)
+    scored = []
+    for d in usable:
+        score = 0.0
+        tlen = max(len(d["text"]), 600)
+        for g in grams:
+            cnt = df.get(g, 0)
+            if cnt == 0 or cnt >= 0.9 * n_docs:
+                continue
+            idf = math.log(1.0 + n_docs / cnt)
+            score += (d["name"].count(g) * 5 + d["text"].count(g) * 1000.0 / tlen) * idf
+        scored.append((score, d))
+    scored.sort(key=lambda x: -x[0])
+    best_score = scored[0][0] if scored else 0.0
+    hits = [(sc, d) for sc, d in scored if sc > 0]
+    top = [d for _sc, d in hits[:8]] or usable[:8]
+    sources = [d["name"] for _sc, d in hits[:5]]
+    confidence = best_score / max(len(grams), 1)
+    ctx = "\n\n".join("【公司文件：%s】\n%s" % (d["name"], d["text"][:6000]) for d in top) or "（知识库暂无可读取的文本内容）"
+    return {"ctx": ctx, "sources": sources, "confidence": confidence}
+
+
+FEEDBACK_LOG = os.path.join(DATA_DIR, "feedback.jsonl")
+_feedback_lock = threading.Lock()
+
+
+def log_feedback(entry):
+    with _feedback_lock:
+        try:
+            lines = []
+            if os.path.exists(FEEDBACK_LOG):
+                with open(FEEDBACK_LOG, encoding="utf-8") as f:
+                    lines = f.readlines()
+            lines.append(json.dumps(entry, ensure_ascii=False) + "\n")
+            with open(FEEDBACK_LOG, "w", encoding="utf-8") as f:
+                f.writelines(lines[-500:])
+        except OSError:
+            pass
+
+
+def feedback_stats():
+    """聚合用户反馈：点赞点踩与最近差评，形成收集到分析的数据闭环"""
+    entries = []
+    try:
+        with open(FEEDBACK_LOG, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        entries.append(json.loads(line))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    up = sum(1 for e in entries if e.get("rating") == 1)
+    down = sum(1 for e in entries if e.get("rating") == -1)
+    rated = up + down
+    return {"total": len(entries), "up": up, "down": down,
+            "rate": round(up * 100.0 / rated) if rated else None,
+            "recent_down": [e for e in entries if e.get("rating") == -1][-5:]}
+
+
+def _compact(obj, limit=2500):
+    s = json.dumps(obj, ensure_ascii=False)
+    return s if len(s) <= limit else s[:limit] + "…（截断）"
+
+
+def build_agent_tools():
+    """把确定性业务能力注入为Agent工具：数字永远由程序产出，模型只做调度与解读"""
+    def kb_search(args):
+        r = kb_retrieve(args.get("q") or "")
+        if r["confidence"] < 1.0:
+            return "知识库中没有与该问题相关的资料。"
+        return "参考来源：%s\n内容摘录：\n%s" % ("、".join(r["sources"]), r["ctx"][:3000])
+
+    def travel_audit(args):
+        month = (args.get("month") or "").strip()
+        rec = load_month(month) if month else None
+        if not rec:
+            months = all_months()
+            rec = months[-1] if months else None
+        if not rec:
+            return "暂无差旅审核数据，请先在差旅统计页运行审核。"
+        emps = rec["result"].get("employees", {})
+        brief = ["%s（%s，%.2f元）" % (e["name"], e["department"], e["total_amount"])
+                 for e in list(emps.values())[:20]]
+        return "%s月差旅审核结果：总体%s；异常：%s；逐人汇总：%s" % (
+            rec["month"], rec["audit_summary"],
+            "、".join(rec["result"].get("anomalies", [])) or "无", "、".join(brief))
+
+    def attend_audit(args):
+        month = (args.get("month") or "").strip()
+        rec = attend_load_month(month) if month else None
+        if not rec:
+            months = attend_all_months()
+            rec = months[-1] if months else None
+        if not rec:
+            return "暂无考勤统计数据。"
+        return "%s月考勤统计数据：%s" % (rec.get("month", ""), _compact(rec))
+
+    def sf_audit(args):
+        month = (args.get("month") or "").strip()
+        rec = sf_load_month(month) if month else None
+        if not rec:
+            months = sf_all_months()
+            rec = months[-1] if months else None
+        if not rec:
+            return "暂无寄件核对数据。"
+        return "%s月寄件核对数据：%s" % (rec.get("month", ""), _compact(rec))
+
+    return {
+        "kb_search": {"desc": "检索企业知识库（制度/档案/介绍），返回参考来源与内容摘录",
+                      "args": {"q": "检索问题或关键词"}, "fn": kb_search},
+        "travel_audit": {"desc": "获取差旅审核程序化结果（总体、异常、逐人汇总），month形如2026-08，留空取最新月",
+                         "args": {"month": "可选"}, "fn": travel_audit},
+        "attend_audit": {"desc": "获取考勤统计程序化结果，month形如2026-08，留空取最新月",
+                         "args": {"month": "可选"}, "fn": attend_audit},
+        "sf_audit": {"desc": "获取寄件核对程序化结果，month形如2026-08，留空取最新月",
+                     "args": {"month": "可选"}, "fn": sf_audit},
+    }
+
+
 def parse_dept_csv(csv_text):
     lines = [l for l in (csv_text or "").split("\n") if l.strip()]
     if not lines:
@@ -471,6 +604,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "llm_configured": bool(cfg.get("llm_base_url") and cfg.get("llm_api_key"))})
         elif path == "/api/llm/stats":
             self._json({"ok": True, "stats": llm_stats()})
+        elif path == "/api/feedback/stats":
+            self._json({"ok": True, "stats": feedback_stats()})
         elif path.startswith("/api/month/"):
             month = path[len("/api/month/"):]
             rec = load_month(month)
@@ -783,6 +918,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_llm_report()
             elif path == "/api/kb/ask":
                 self._handle_kb_ask()
+            elif path == "/api/agent":
+                self._handle_agent()
+            elif path == "/api/feedback":
+                self._handle_feedback()
             else:
                 self._json({"ok": False, "msg": "not found"}, 404)
         except Exception as e:
@@ -1018,38 +1157,14 @@ class Handler(BaseHTTPRequestHandler):
         clean_hist = [h.get("content", "") for h in history[-2:]
                       if isinstance(h, dict) and h.get("role") == "user" and (h.get("content") or "").strip()]
         retrieve_text = q + " " + " ".join(clean_hist)
-        docs = kb_documents()
-        qclean = re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]", "", retrieve_text)
-        grams = set(qclean)
-        grams.update(qclean[i:i + 2] for i in range(len(qclean) - 1))
-        usable = [d for d in docs if d["text"]]
-        df = {}
-        for g in grams:
-            df[g] = sum(1 for d in usable if g in d["text"] or g in d["name"])
-        n_docs = max(len(usable), 1)
-        scored = []
-        for d in usable:
-            score = 0.0
-            tlen = max(len(d["text"]), 600)
-            for g in grams:
-                cnt = df.get(g, 0)
-                if cnt == 0 or cnt >= 0.9 * n_docs:
-                    continue
-                idf = math.log(1.0 + n_docs / cnt)
-                score += (d["name"].count(g) * 5 + d["text"].count(g) * 1000.0 / tlen) * idf
-            scored.append((score, d))
-        scored.sort(key=lambda x: -x[0])
-        best_score = scored[0][0] if scored else 0.0
-        hits = [(sc, d) for sc, d in scored if sc > 0]
-        top = [d for _sc, d in hits[:8]] or usable[:8]
-        sources = [d["name"] for _sc, d in hits[:5]]
-        confidence = best_score / max(len(grams), 1)
-        if confidence < 1.0 and not history:
+        r = kb_retrieve(q + " " + " ".join(clean_hist))
+        if r["confidence"] < 1.0 and not history:
             self._json({"ok": True, "sources": [], "answer":
                         "公司知识库中暂无与该问题相关的资料，无法给出可靠回答。"
                         "可以换一种问法，或先将相关文件导入知识库后再提问。"})
             return
-        ctx = "\n\n".join("【公司文件：%s】\n%s" % (d["name"], d["text"][:6000]) for d in top) or "（知识库暂无可读取的文本内容）"
+        sources = r["sources"]
+        ctx = r["ctx"]
         messages = [{"role": "system", "content": "你是企业内部知识库AI助手。以下为公司知识库文件内容，请只依据这些内容回答员工的问题；用简体中文，条理清晰、简洁明了；如果资料中没有相关内容，直接说明“公司资料中暂无相关记载”，不要编造。\n\n公司知识库内容：\n" + ctx}]
         for h in history[-6:]:
             if isinstance(h, dict) and h.get("role") in ("user", "assistant") and (h.get("content") or "").strip():
@@ -1060,6 +1175,34 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "answer": text, "sources": sources})
         except Exception as e:
             self._json({"ok": False, "msg": "大模型调用失败：%s" % e}, 200)
+
+
+
+    def _handle_agent(self):
+        cfg = load_config()
+        if not (cfg.get("llm_base_url") and cfg.get("llm_api_key")):
+            self._json({"ok": False, "msg": "未配置LLM，config.json中填写llm_base_url / llm_api_key / llm_model后使用Agent"}, 200)
+            return
+        data = json.loads(self._read_body().decode("utf-8") or "{}")
+        q = (data.get("q") or "").strip()
+        if not q:
+            self._json({"ok": False, "msg": "请输入问题"}, 200)
+            return
+        try:
+            r = agent_core.run_agent(q, llm_chat, build_agent_tools())
+            self._json({"ok": True, "answer": r["answer"], "sources": r["sources"], "steps": r["steps"]})
+        except Exception as e:
+            self._json({"ok": False, "msg": "大模型调用失败：%s" % e}, 200)
+
+    def _handle_feedback(self):
+        data = json.loads(self._read_body().decode("utf-8") or "{}")
+        rating = 1 if data.get("rating") == 1 else -1
+        log_feedback({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                      "task": data.get("task") or "chat",
+                      "q": (data.get("q") or "")[:200],
+                      "rating": rating,
+                      "comment": (data.get("comment") or "")[:200]})
+        self._json({"ok": True})
 
 
 def main():

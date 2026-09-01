@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>行政审核平台 · 独立服务版</title>
+<title>企业智能办公平台</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -95,9 +95,10 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
     <div class="nav-item sub" data-tab="attendpage" data-protect="attend">🕐 考勤统计</div>
     <div class="nav-group" data-group="aiops">🧠 AI运行</div>
     <div class="nav-item sub" data-tab="aimonitor" data-group="aiops">📈 大模型调用监控</div>
+    <div class="nav-item sub" data-tab="agentpage" data-group="aiops">🤖 Agent助手</div>
   </div>
   <div style="padding:0 20px 6px 20px;"><a href="/" style="color:rgba(255,255,255,0.45);font-size:12px;text-decoration:none;">← 回到首页</a></div>
-  <div class="footer">v4.0 · 独立服务版 · <a href="/api/logout" style="color:rgba(255,255,255,0.5);">切换身份</a></div>
+  <div class="footer">v4.0 · 企业智能办公平台 · <a href="/api/logout" style="color:rgba(255,255,255,0.5);">切换身份</a></div>
 </div>
 <div class="main">
   <div class="tab-content active" id="tab-travel">
@@ -160,6 +161,23 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
     <div class="card"><div class="placeholder"><span class="big-icon">🚧</span><h4>功能开发中</h4><p>即将上线</p></div></div>
   </div>
 
+  <div class="tab-content" id="tab-agentpage">
+    <div class="page-header"><h2>🧠 AI运行 · Agent助手</h2><span class="env-tag">🤖 LLM自主规划并调用工具完成任务</span></div>
+    <div class="card">
+      <div class="card-title">用法 <span class="muted">— 自然语言提问，Agent自主规划，调用知识库检索、差旅审核、考勤统计、寄件核对等工具，调用链全程透明</span></div>
+      <div class="upload-row">
+        <label class="lbl" style="flex:1">❓ 你的问题<input id="agentInput" style="width:100%;padding:10px 12px;border:1px solid #d9d9d9;border-radius:6px;font-size:14px;" placeholder="例如：结合制度看看最近一个月差旅审核有没有合规问题" /></label>
+        <div class="run-col"><button class="btn btn-primary" id="agentRun">🤖 运行Agent</button><span class="status-text" id="agentStatus">就绪</span></div>
+      </div>
+      <div id="agentSteps" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="agentAnswer" style="display:none;margin-top:14px;">
+        <h4>✅ 最终回答</h4>
+        <pre id="agentAnswerText" style="white-space:pre-wrap;background:#f6f8fa;border-radius:8px;padding:14px;font-size:13px;"></pre>
+        <div id="agentSources" class="tags-row"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="tab-content" id="tab-aimonitor">
     <div class="page-header"><h2>🧠 AI运行 · 大模型调用监控</h2>
       <span><button class="btn btn-primary" id="llmStatsRefresh">🔄 刷新</button></span>
@@ -179,6 +197,11 @@ pre#llmReport { background:#f7f9fc; border:1px solid #e8e8e8; border-radius:8px;
     <div class="card">
       <div class="card-title">最近失败 <span class="muted">— 用于排查模型失效与额度问题</span></div>
       <div class="table-wrap" id="llmStatsFail"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">用户反馈闭环 <span class="muted">— 问答回答的点赞点踩汇总于此，驱动提示词与检索迭代</span></div>
+      <div class="kpi-row" id="fbKpi"></div>
+      <div class="table-wrap" id="fbDown"></div>
     </div>
   </div>
 </div>
@@ -230,7 +253,7 @@ document.querySelectorAll('.nav-item').forEach(item => {
     document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
     $('tab-' + this.dataset.tab).classList.add('active');
     if (this.dataset.tab === 'travel') setTimeout(renderCharts, 50);
-    if (this.dataset.tab === 'aimonitor') loadLlmStats();
+    if (this.dataset.tab === 'aimonitor') { loadLlmStats(); loadFeedbackStats(); }
   });
 });
 
@@ -575,4 +598,41 @@ $('llmStatsRefresh').addEventListener('click', loadLlmStats);
 boot(null, loadAll);
 </script>
 </body>
-</html>
+$('llmStatsRefresh').addEventListener('click', () => { loadLlmStats(); loadFeedbackStats(); });
+async function loadFeedbackStats() {
+  const r = await api('/api/feedback/stats');
+  const s = (r && r.stats) || {};
+  $('fbKpi').innerHTML =
+    '<div class="kpi"><div class="t">👍 点赞</div><div class="v">' + (s.up || 0) + '</div></div>' +
+    '<div class="kpi"><div class="t">👎 点踩</div><div class="v">' + (s.down || 0) + '</div></div>' +
+    '<div class="kpi ' + (s.rate === null || s.rate === undefined ? '' : (s.rate >= 80 ? 'green' : 'orange')) + '"><div class="t">⭐ 好评率</div><div class="v">' + (s.rate === null || s.rate === undefined ? '—' : s.rate + ' <small>%</small>') + '</div></div>';
+  const rows = (s.recent_down || []).map(f =>
+    '<tr><td>' + escHtml(f.ts) + '</td><td>' + escHtml(TASK_NAMES[f.task] || f.task) + '</td><td>' + escHtml(f.q) + '</td><td>' + escHtml(f.comment || '') + '</td></tr>').join('');
+  $('fbDown').innerHTML = rows ? '<table><tr><th>时间</th><th>场景</th><th>当时问题</th><th>备注</th></tr>' + rows + '</table>' : '<div class="placeholder">暂无差评反馈</div>';
+}
+async function runAgent() {
+  const q = $('agentInput').value.trim();
+  if (!q) return;
+  $('agentRun').disabled = true;
+  $('agentStatus').textContent = 'Agent正在规划与调用工具，请稍候…';
+  $('agentSteps').innerHTML = '';
+  $('agentAnswer').style.display = 'none';
+  const r = await api('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q }) });
+  $('agentRun').disabled = false;
+  if (!r.ok) { $('agentStatus').textContent = r.msg || '失败'; return; }
+  $('agentStatus').textContent = '完成，共' + r.steps.length + '次工具调用';
+  (r.steps || []).forEach(st => {
+    const d = document.createElement('div');
+    d.style.cssText = 'border-left:3px solid #4fc3f7;background:#f6fbff;border-radius:6px;padding:10px 14px;font-size:13px;color:#445;';
+    d.innerHTML = '<b>第' + st.step + '步 · 调用' + escHtml(st.tool) + '</b>' +
+      (st.thought ? '<div>💭 ' + escHtml(st.thought) + '</div>' : '') +
+      '<div style="color:#889">参数：' + escHtml(JSON.stringify(st.args)) + '</div>' +
+      '<div style="color:#567;white-space:pre-wrap;">↩ ' + escHtml(st.result) + '</div>';
+    $('agentSteps').appendChild(d);
+  });
+  $('agentAnswerText').textContent = r.answer;
+  $('agentSources').innerHTML = (r.sources || []).length ? '参考来源：' + r.sources.map(s => '<span class="data-tag">' + escHtml(s) + '</span>').join('') : '';
+  $('agentAnswer').style.display = 'block';
+}
+$('agentRun').addEventListener('click', runAgent);
+$('agentInput').addEventListener('keydown', e => { if (e.key === 'Enter') runAgent(); });
